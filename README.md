@@ -1,7 +1,7 @@
 <div align="center">
   <img src="docs/logo.png" width="120" alt="Aura logo" />
   <h1>Aura</h1>
-  <p>天气应用 + 自建后端服务（Kotlin · Compose · Ktor · GLM）</p>
+  <p>天气应用 + 自建后端服务（Kotlin · Compose · Ktor · 通义千问）</p>
 
   <img src="docs/screenshots/weather.jpg" width="200" alt="天气页" />
   <img src="docs/screenshots/air.jpg" width="200" alt="空气页" />
@@ -28,7 +28,7 @@
 | App · 天气 Tab | 实时天气 + 24 小时逐时 + 7 天预报；三级定位（高德/缓存/系统）；城市搜索；离线快照兜底；下拉刷新 |
 | App · 空气 Tab | 多标准 AQI + 污染物浓度卡片（点击查看国标 HJ 633-2012 分级区间）+ 24h AQI 趋势 + 健康建议 |
 | App · AI Tab | **天气问答**：自然语言提问，基于该城市实时与预报数据作答；右上角进入**日程天气**（未来 7 天日程 × 天气匹配，全本地计算） |
-| 后端 | 和风天气 API 透明代理（JWT 签名、付费接口黑名单、缓存、限流与日额度熔断）+ `/ai/ask` 问答服务（上下文组装 + GLM 生成） |
+| 后端 | 和风天气 API 透明代理（JWT 签名、付费接口黑名单、缓存、限流与日额度熔断）+ `/ai/ask` 问答服务（上下文组装 + 通义千问生成） |
 
 ## 技术栈
 
@@ -39,8 +39,8 @@
 | App 数据 | Retrofit + kotlinx-serialization；DataStore（偏好 + 离线快照） |
 | 定位 | 高德定位 SDK（主）→ 系统缓存 → LocationManager 双通道（兜底） |
 | 后端 | Kotlin + Ktor 3.6（CIO）；kotlinx.serialization；systemd 部署 |
-| AI | 智谱 GLM（模型可配置，当前 glm-5.3-flash） |
-| 测试 | App 51 个单元测试；后端 16 个单元测试 |
+| AI | 阿里云百炼 通义千问（模型可配置，当前 qwen3.7-flash，按量计费） |
+| 测试 | App 51 个单元测试；后端 18 个单元测试 |
 
 ## 系统拓扑与数据流
 
@@ -63,7 +63,7 @@
 │  /ai/ask   问答服务                                           │
 │      ├ 并行拉取 4 组天气上下文（复用缓存与额度）              │
 │      ├ LLM 独立日额度（默认 100 次/天）                       │
-│      └ GLM 生成（仅依据数据作答，禁止编造）                   │
+│      └ 通义千问生成（仅依据数据作答，禁止编造）              │
 └──────────────────────────────────────────────────────────────┘
 ```
 
@@ -99,7 +99,7 @@ App 请求（下拉刷新 / 切换城市 / 打开空气页）
 ```
 用户提问 → /ai/ask?location=经,纬&question=…
 → 后端：IP 限流 → 并行获取 实时/24h/7d/空气质量 四组上下文（走同一缓存）
-       → LLM 额度检查 → GLM 生成（系统提示词约束：只依据数据、引用具体时间与数字、
+       → LLM 额度检查 → 通义千问生成（系统提示词约束：只依据数据、引用具体时间与数字、
          数据不足时如实说明——实测越界提问会被正确拒答）
 → 返回 {answer, generatedAt} → App 以对话卡片展示
 超时设计：后端最坏 ~92s（重试 2×45s）< App 读超时 120s，链路对齐不出现"App 先放弃"
@@ -147,9 +147,9 @@ si.jacen.aura
 
 ```
 Main.kt            路由注册（/healthz、/ai/ask、透明转发）与组装
-AskService.kt      问答：上下文并行拉取 + GLM 调用 + 额度控制
+AskService.kt      问答：上下文并行拉取 + 大模型调用 + 额度控制
 WeatherContext.kt  精简天气数据供 LLM 使用
-LlmClient.kt       GLM 客户端（重试、thinking 按模型族适配、独立超时）
+LlmClient.kt       通义千问客户端（OpenAI 兼容、关闭思考、重试、独立超时）
 QWeatherJwt.kt     Ed25519 JWT 签名（Token 缓存与自动续签）
 TtlCache.kt        内存 TTL 缓存
 Guard.kt           每 IP 限流 + 和风/LLM 双日额度熔断
@@ -157,7 +157,7 @@ ProxyRules.kt      付费接口黑名单（台风/海洋/辐照 → 403）
 deploy/            systemd 服务与一键部署脚本
 ```
 
-配置经 `config.properties` 提供（和风凭据、GLM 模型与地址、限流阈值等，
+配置经 `config.properties` 提供（和风凭据、大模型密钥/型号/地址、限流阈值等，
 环境变量可覆盖；`config.properties.example` 为模板）。
 
 ## 构建与运行
@@ -180,7 +180,7 @@ cd Aura-Backend
 
 ## 关于 APK 分发
 
-本项目不提供 APK 下载：后端使用的和风天气 API 与 GLM 服务在超出个人用量后会产生
+本项目不提供 APK 下载：后端使用的和风天气 API 与大模型服务在超出个人用量后会产生
 费用，公开分发意味着由项目作者承担所有使用者的调用成本。本项目定位为个人学习与
 自用——如果你想体验或基于它学习，欢迎邮件联系我：[jacenwang0610@gmail.com](mailto:jacenwang0610@gmail.com)。
 
@@ -195,4 +195,4 @@ cd Aura-Backend
 
 - 问答为非流式返回，等待时长等于生成时长（~10-30s）；下一步可做流式输出
 - 每日一句话（事件检测引擎 + 偏好 + 模板降级）已实现待接入
-- 候选：时机建议卡、拍照识云（GLM 视觉模型）、桌面小部件、HTTPS 域名
+- 候选：时机建议卡、拍照识云（视觉模型）、桌面小部件、HTTPS 域名

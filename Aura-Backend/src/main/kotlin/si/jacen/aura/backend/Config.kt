@@ -13,14 +13,16 @@ data class Config(
     val privateKeyPath: Path,
     val ratePerMinute: Int,
     val dailyUpstreamLimit: Long,
-    val glmApiKey: String = "",
-    val glmBaseUrl: String = "https://open.bigmodel.cn",
-    val glmModel: String = "glm-4.5-flash",
-    /** disabled=发 thinking:disabled（4.x 系列）；none=省略参数（5.x 强制思考系列） */
-    val glmThinking: String = "disabled",
+    val llmApiKey: String = "",
+    val llmBaseUrl: String = DEFAULT_LLM_BASE_URL,
+    val llmModel: String = DEFAULT_LLM_MODEL,
     val llmDailyLimit: Long = 100,
 ) {
     companion object {
+        /** 阿里云百炼 OpenAI 兼容模式（北京地域，密钥须同地域） */
+        const val DEFAULT_LLM_BASE_URL = "https://dashscope.aliyuncs.com/compatible-mode/v1"
+        const val DEFAULT_LLM_MODEL = "qwen3.7-flash"
+
         /**
          * 配置来源优先级：环境变量 > config.properties > 默认值。
          * properties 文件路径可用 -Daura.config=xxx 覆盖。
@@ -46,10 +48,9 @@ data class Config(
                 privateKeyPath = Path.of(pick("QW_PRIVATE_KEY_PATH", "qw.privateKeyPath", "secrets/qw_private.pem")),
                 ratePerMinute = pick("AURA_RATE_PER_MINUTE", "guard.ratePerMinute", "30").toInt(),
                 dailyUpstreamLimit = pick("AURA_DAILY_UPSTREAM_LIMIT", "guard.dailyUpstreamLimit", "1500").toLong(),
-                glmApiKey = pick("GLM_API_KEY", "glm.apiKey"),
-                glmBaseUrl = pick("GLM_BASE_URL", "glm.baseUrl", "https://open.bigmodel.cn"),
-                glmModel = pick("GLM_MODEL", "glm.model", "glm-4.5-flash"),
-                glmThinking = pick("GLM_THINKING", "glm.thinking", "disabled"),
+                llmApiKey = pick("LLM_API_KEY", "llm.apiKey"),
+                llmBaseUrl = pick("LLM_BASE_URL", "llm.baseUrl", DEFAULT_LLM_BASE_URL),
+                llmModel = pick("LLM_MODEL", "llm.model", DEFAULT_LLM_MODEL),
                 llmDailyLimit = pick("AURA_LLM_DAILY_LIMIT", "guard.llmDailyLimit", "100").toLong(),
             )
             cfg.validate()

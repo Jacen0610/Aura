@@ -5,14 +5,16 @@ import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.statement.HttpResponse
 import io.ktor.http.HttpHeaders
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.serialization.Serializable
+import org.slf4j.LoggerFactory
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 
 /**
- * 天气问答：拉取该城市天气上下文（复用缓存/额度防护）→ GLM 依据数据作答。
+ * 天气问答：拉取该城市天气上下文（复用缓存/额度防护）→ 大模型依据数据作答。
  * 数据为锚、模型为嘴：回答只允许来自给定数据，杜绝编造。
  */
 class AskService(
@@ -41,7 +43,11 @@ class AskService(
         }
         val answer = try {
             llm.complete(SYSTEM_PROMPT, "$context\n\n用户问题：$question")
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
+            // 原因（密钥无效/欠费/额度用尽等）只记日志，不返回给客户端
+            logger.error("大模型调用失败: {}", e.message)
             return Result.Error(502, errorBody(502, "Bad Gateway", "AI 服务暂时不可用，请稍后再试"))
         }
         val body = Json.encodeToString(
@@ -94,6 +100,7 @@ class AskService(
     companion object {
         const val MAX_CONTEXT_CHARS = 12000
 
+        private val logger = LoggerFactory.getLogger("AuraAsk")
         private val Json = kotlinx.serialization.json.Json { }
 
         private val SYSTEM_PROMPT = """

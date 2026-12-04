@@ -7,7 +7,8 @@ qw.credentialId=你的凭据ID
 qw.privateKeyPath=secrets/qw_private.pem
 guard.ratePerMinute=30
 guard.dailyUpstreamLimit=1500
-glm.apiKey=你的GLM密钥
-glm.model=glm-5.3-flash
-glm.thinking=none
+# 阿里云百炼（通义千问）。密钥须为北京地域；按量计费，请在百炼控制台设置消费预警
+llm.apiKey=你的百炼APIKey
+llm.baseUrl=https://dashscope.aliyuncs.com/compatible-mode/v1
+llm.model=qwen3.7-flash
 guard.llmDailyLimit=100

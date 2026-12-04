@@ -55,7 +55,7 @@ fun main() {
     val cache = TtlCache(ttlSeconds = CACHE_TTL_SECONDS)
     val guard = Guard(config.ratePerMinute, config.dailyUpstreamLimit, config.llmDailyLimit)
     val client = HttpClient(CIO)
-    // LLM 生成可能超过 CIO 默认 15s 请求超时，专用客户端放宽到 60s
+    // LLM 生成可能超过 CIO 默认 15s 请求超时，专用客户端放宽到 45s
     val llmClient = HttpClient(CIO) {
         install(io.ktor.client.plugins.HttpTimeout) {
             requestTimeoutMillis = 45_000
@@ -68,13 +68,16 @@ fun main() {
         cache = cache,
         guard = guard,
         apiHost = config.apiHost,
-        llm = LlmClient(llmClient, config.glmApiKey, config.glmBaseUrl, config.glmModel, config.glmThinking),
+        llm = LlmClient(llmClient, config.llmApiKey, config.llmBaseUrl, config.llmModel),
     )
 
     logger.info(
         "Aura backend 启动: port={}, apiHost={}, cacheTTL={}s, 限流={}/min/IP, 日出网上限={}",
         config.port, config.apiHost, CACHE_TTL_SECONDS, config.ratePerMinute, config.dailyUpstreamLimit,
     )
+
+    logger.info("天气问答: model={}, baseUrl={}", config.llmModel, config.llmBaseUrl)
+    if (config.llmApiKey.isBlank()) logger.warn("未配置 llm.apiKey，天气问答将不可用")
 
     embeddedServer(ServerCIO, port = config.port, host = "0.0.0.0") {
         routing {
