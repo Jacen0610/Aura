@@ -188,7 +188,7 @@ cd Aura-Backend
 
 | 分支 | 用途 |
 |---|---|
-| `main` | 正统版本：自建后端 + 高德定位 + GLM |
+| `main` | 正统版本：自建后端 + 高德定位 + 通义千问 |
 | `legacy/firebase` | 早期基于 Firebase + Gemini 的方案存档。若将来面向海外市场（Google 服务可用环境），可作为定位/AI 侧的参考实现 |
 
 ## 已知边界与路线图
