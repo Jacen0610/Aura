@@ -7,65 +7,82 @@ import kotlinx.serialization.Serializable
  * 所有字段可空并带默认值：字段增删不应导致解析崩溃。
  */
 
-// ---------- 天气 v7 ----------
+// ---------- 天气 weather v1 ----------
+
+/** 带单位的数值，如 {"value":18.98,"unit":"°C"} */
+@Serializable
+data class QuantityDto(val value: Double? = null, val unit: String? = null)
+
+/** 天气现象；code 与图标代码同一套编号，但没有夜间代码 */
+@Serializable
+data class ConditionDto(val text: String? = null, val code: String? = null)
 
 @Serializable
-data class WeatherNowDto(
-    val code: String? = null,
-    val updateTime: String? = null,
-    val now: NowDto? = null,
-)
+data class WindDto(val direction: WindDirectionDto? = null, val scale: Double? = null)
+
+/** compass 为英文缩写（n/nne/…/none/vrb），lang=zh 时也不翻译 */
+@Serializable
+data class WindDirectionDto(val compass: String? = null)
+
+/** probability 范围 0~1 */
+@Serializable
+data class PrecipitationDto(val amount: QuantityDto? = null, val probability: Double? = null)
 
 @Serializable
-data class NowDto(
-    val obsTime: String? = null,
-    val temp: String? = null,
-    val feelsLike: String? = null,
-    val text: String? = null,
-    val icon: String? = null,
-    val windDir: String? = null,
-    val windScale: String? = null,
-    val humidity: String? = null,
-    val precip: String? = null,
-    val pressure: String? = null,
-    val vis: String? = null,
-    val cloud: String? = null,
+data class WeatherCurrentDto(
+    val validTime: String? = null,
+    val condition: ConditionDto? = null,
+    val temperature: QuantityDto? = null,
+    val feelsLike: QuantityDto? = null,
+    /** 0~1 */
+    val humidity: Double? = null,
+    val wind: WindDto? = null,
+    val precipitation: PrecipitationDto? = null,
+    val pressure: QuantityDto? = null,
+    /** 单位：米 */
+    val visibility: QuantityDto? = null,
+    /** 0~1 */
+    val cloudCover: Double? = null,
 )
 
 @Serializable
 data class WeatherHourlyDto(
-    val code: String? = null,
-    val updateTime: String? = null,
-    val hourly: List<HourlyDto> = emptyList(),
+    val hours: List<HourDto> = emptyList(),
 )
 
 @Serializable
-data class HourlyDto(
-    val fxTime: String? = null,
-    val temp: String? = null,
-    val text: String? = null,
-    val icon: String? = null,
-    val pop: String? = null,
+data class HourDto(
+    val forecastTime: String? = null,
+    val condition: ConditionDto? = null,
+    val temperature: QuantityDto? = null,
+    val precipitation: PrecipitationDto? = null,
 )
 
 @Serializable
 data class WeatherDailyDto(
-    val code: String? = null,
-    val daily: List<DailyDto> = emptyList(),
+    val days: List<DayDto> = emptyList(),
 )
 
 @Serializable
-data class DailyDto(
-    val fxDate: String? = null,
-    val textDay: String? = null,
-    val textNight: String? = null,
-    val iconDay: String? = null,
-    val tempMax: String? = null,
-    val tempMin: String? = null,
-    val precipProb: String? = null,
-    val uvIndex: String? = null,
-    val sunrise: String? = null,
-    val sunset: String? = null,
+data class DayDto(
+    val forecastStartTime: String? = null,
+    val astro: AstroDto? = null,
+    val temperatureMax: QuantityDto? = null,
+    val temperatureMin: QuantityDto? = null,
+    val uvIndexMax: Double? = null,
+    /** 当地 07:00~19:00 */
+    val daytime: HalfDayDto? = null,
+    /** 当地 19:00~次日 07:00 */
+    val nighttime: HalfDayDto? = null,
+)
+
+@Serializable
+data class AstroDto(val sunrise: String? = null, val sunset: String? = null)
+
+@Serializable
+data class HalfDayDto(
+    val condition: ConditionDto? = null,
+    val precipitation: PrecipitationDto? = null,
 )
 
 // ---------- 城市 / Geo v2 ----------
@@ -99,7 +116,8 @@ data class AirCurrentDto(
 data class AirIndexDto(
     val code: String? = null,
     val name: String? = null,
-    val aqi: Int? = null,
+    /** 部分标准（如 QAQI）返回小数，不能按整数解析 */
+    val aqi: Double? = null,
     val aqiDisplay: String? = null,
     val level: String? = null,
     val category: String? = null,
@@ -132,23 +150,21 @@ data class AirConcentrationDto(val value: Double? = null, val unit: String? = nu
 
 @Serializable
 data class AirHourlyForecastDto(
-    val hourly: List<AirHourlyEntryDto> = emptyList(),
+    val hours: List<AirHourlyEntryDto> = emptyList(),
 )
 
 @Serializable
 data class AirHourlyEntryDto(
-    val fxTime: String? = null,
-    val aqi: Int? = null,
-    val aqiDisplay: String? = null,
-    val level: String? = null,
-    val category: String? = null,
+    /** UTC 时刻，如 2026-10-27T06:00Z */
+    val forecastTime: String? = null,
+    val indexes: List<AirIndexDto> = emptyList(),
 )
 
 // ---------- 离线快照包装 ----------
 
 @Serializable
 data class WeatherSnapshotDto(
-    val now: WeatherNowDto = WeatherNowDto(),
+    val current: WeatherCurrentDto = WeatherCurrentDto(),
     val hourly: WeatherHourlyDto = WeatherHourlyDto(),
     val daily: WeatherDailyDto = WeatherDailyDto(),
 )

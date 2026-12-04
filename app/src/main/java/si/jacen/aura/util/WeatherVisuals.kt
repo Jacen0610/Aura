@@ -3,6 +3,7 @@ package si.jacen.aura.util
 import si.jacen.aura.domain.model.TempUnit
 import java.time.LocalDate
 import java.time.OffsetDateTime
+import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
 /** 展示层格式化与图标映射（纯函数，便于单测）。 */
@@ -64,6 +65,11 @@ object WeatherVisuals {
     fun shortTime(fxTime: String): String = runCatching {
         OffsetDateTime.parse(fxTime).format(DateTimeFormatter.ofPattern("HH:mm"))
     }.getOrDefault(fxTime)
+
+    /** UTC 等任意时区的时刻 → [zone]（默认设备时区）的 "HH:mm"。 */
+    fun localTime(raw: String, zone: ZoneId = ZoneId.systemDefault()): String = runCatching {
+        OffsetDateTime.parse(raw).atZoneSameInstant(zone).format(DateTimeFormatter.ofPattern("HH:mm"))
+    }.getOrDefault(raw)
 
     /** obsTime/updateTime → "MM-dd HH:mm"。 */
     fun dateTimeLabel(raw: String?): String {

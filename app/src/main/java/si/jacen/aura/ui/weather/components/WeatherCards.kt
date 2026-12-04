@@ -73,7 +73,7 @@ fun NowCard(current: CurrentWeather, unit: TempUnit, modifier: Modifier = Modifi
             WeatherVisuals.dateTimeLabel(current.observedAt).takeIf { it.isNotBlank() }?.let {
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    "观测于 $it",
+                    "数据时间 $it",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.65f),
                 )

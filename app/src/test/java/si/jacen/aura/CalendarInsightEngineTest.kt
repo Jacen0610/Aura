@@ -115,10 +115,10 @@ class CalendarInsightEngineTest {
         assertTrue(insights.isEmpty())
     }
 
-    private fun dailyItem(date: String, pop: Int = 0, min: Int = 15, max: Int = 25) =
+    private fun dailyItem(date: String, pop: Int = 0, min: Int = 18, max: Int = 25) =
         si.jacen.aura.domain.model.DailyItem(
             date = date, textDay = if (pop >= 50) "雨" else "晴", textNight = null,
-            iconDay = "100", tempMax = max, tempMin = min, precipProbability = pop,
+            iconDay = "100", tempMax = max, tempMin = min, precipProbability = pop, precipMm = null,
             uvIndex = null, sunrise = null, sunset = null,
         )
 
@@ -157,6 +157,15 @@ class CalendarInsightEngineTest {
         val allDay = event("读书日", 0, 24).copy(allDay = true, endMillis = at(24))
         val insights = CalendarInsightEngine.match(listOf(allDay), "南京") { "南京" to w }
         assertTrue(insights.isEmpty())
+    }
+
+    @Test
+    fun `日级降水概率不足 50 - 不提醒`() = runBlocking {
+        val dayDate = java.time.LocalDate.now().plusDays(3).toString()
+        val w = weather(emptyList()).copy(daily = listOf(dailyItem(dayDate, pop = 40)))
+        val start = System.currentTimeMillis() + 3 * 86_400_000L
+        val far = CalendarEvent(2L, "聚会", start, start + 3_600_000L, false, null)
+        assertTrue(CalendarInsightEngine.match(listOf(far), "南京") { "南京" to w }.isEmpty())
     }
 
     @Test

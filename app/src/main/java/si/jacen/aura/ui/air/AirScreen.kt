@@ -380,12 +380,12 @@ private fun AirHourlyRow(hourly: List<AirHourlyItem>) {
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Text(
-                        WeatherVisuals.shortTime(item.time),
+                        WeatherVisuals.localTime(item.time),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Text(
-                        item.aqi.toString(),
+                        item.display,
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold,
                     )

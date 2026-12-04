@@ -2,11 +2,13 @@ package si.jacen.aura
 
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
@@ -213,6 +215,47 @@ class WeatherViewModelTest {
         assertEquals(fakeCity, settings.savedCity)
         assertNotNull(vm.uiState.value.weather)
         assertFalse(vm.uiState.value.needsSetup)
+    }
+
+    @Test
+    fun `已存城市读完之前不能判定为无城市`() = runTest(dispatcher) {
+        val vm = createVm(FakeWeatherRepo { fakeBundle }, FakeSettingsRepo(initialCity = fakeCity))
+
+        // 协程尚未执行：对应冷启动首帧
+        assertFalse(vm.uiState.value.storedCityRead)
+        assertNull(vm.uiState.value.city)
+
+        advanceUntilIdle()
+        assertTrue(vm.uiState.value.storedCityRead)
+        assertEquals(fakeCity, vm.uiState.value.city)
+    }
+
+    @Test
+    fun `定位途中手动选城 - 定位结果不覆盖`() = runTest(dispatcher) {
+        val settings = FakeSettingsRepo()
+        val slowProvider = object : LocationProvider {
+            override suspend fun currentCoordinate(): Coordinate {
+                delay(10_000)
+                return Coordinate(39.92, 116.41)
+            }
+        }
+        val vm = WeatherViewModel(
+            getWeather = GetWeatherUseCase(FakeWeatherRepo { fakeBundle }),
+            weatherRepository = FakeWeatherRepo { fakeBundle },
+            locateAndResolveCity = LocateAndResolveCityUseCase(slowProvider, FakeGeoRepo()),
+            settings = settings,
+        )
+        val picked = fakeCity.copy(id = "101020100", name = "上海")
+
+        advanceUntilIdle()
+        vm.onLocationPermission(true)
+        runCurrent()
+        vm.onCitySelected(picked)
+        advanceUntilIdle()
+
+        assertEquals(picked, vm.uiState.value.city)
+        assertEquals(picked, settings.savedCity)
+        assertFalse(vm.uiState.value.locating)
     }
 
     @Test

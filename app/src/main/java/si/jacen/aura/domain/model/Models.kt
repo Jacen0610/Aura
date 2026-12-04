@@ -5,17 +5,17 @@ import java.util.Locale
 /**
  * 统一坐标类型。和风各接口的坐标顺序不一致，全部归一到这里，
  * 由本类的格式化方法负责正确的顺序与精度，UI/ViewModel 不接触原始顺序：
- * - 天气与城市接口：location=经度,纬度（逗号分隔，经度在前）
- * - 空气质量 v1：路径 /{纬度}/{经度}（斜线分隔，纬度在前）
+ * - 城市、分钟降水、问答接口：location=经度,纬度（逗号分隔，经度在前）
+ * - 天气 v1、预警、空气质量 v1：路径 /{纬度}/{经度}（斜线分隔，纬度在前）
  */
 data class Coordinate(val latitude: Double, val longitude: Double) {
 
-    /** 天气/城市接口的 location 参数：经度,纬度 */
+    /** location 参数：经度,纬度 */
     val weatherQuery: String
         get() = "${fmt(longitude)},${fmt(latitude)}"
 
-    /** 空气质量 v1 的路径片段：纬度/经度 */
-    val airPath: String
+    /** 路径片段：纬度/经度 */
+    val latLonPath: String
         get() = "${fmt(latitude)}/${fmt(longitude)}"
 
     private fun fmt(value: Double): String = String.format(Locale.US, "%.2f", value)
@@ -68,6 +68,7 @@ data class DailyItem(
     val tempMax: Int?,
     val tempMin: Int?,
     val precipProbability: Int?,
+    val precipMm: Double?,
     val uvIndex: Int?,
     val sunrise: String?,
     val sunset: String?,
@@ -107,6 +108,7 @@ data class AirHourlyItem(
     val time: String,
     val aqi: Int,
     val category: String,
+    val display: String = aqi.toString(),
 )
 
 data class AirQuality(

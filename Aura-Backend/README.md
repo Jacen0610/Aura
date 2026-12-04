@@ -7,11 +7,11 @@ App 不持有任何和风凭据，全部请求经此代理转发；JWT（Ed25519
 
 ## 职责
 
-1. **透明转发**：路径与参数与和风 API 完全一致，如 `GET /v7/weather/now?location=116.41,39.92`
+1. **透明转发**：路径与参数与和风 API 完全一致，如 `GET /weather/v1/current/39.92/116.41`
 2. **JWT 签名**：JDK 原生 Ed25519，Token 有效期 30 分钟，自动续签（规范见
    https://dev.qweather.com/docs/configuration/authentication/ ）
-3. **黑名单拦截**：`/v7/tropical/*`、`/v7/ocean/*`、`/v7/solar/*`（台风/海洋/辐照，
-   不在免费范围）一律 403，见根目录 `AGENTS.md`
+3. **黑名单拦截**：`/v7/tropical/*`、`/v7/ocean/*`、`/v7/solar*`、
+   `/solarradiation/*`（台风/海洋/辐照，不在免费范围）一律 403；匹配前先解码并归一化路径，见根目录 `AGENTS.md`
 4. **缓存**：上游 200 响应内存缓存 1200 秒（20 分钟）（`X-Cache: HIT/MISS` 响应头可观测）
 5. **防护**：每 IP 限流（默认 30 次/分钟）+ 每日真实出网额度熔断（默认 1500 次/天，
    1500×31≈46,500 < 免费额度 50,000/月，保证额度不可能被刷穿）。熔断后缓存 HIT 仍正常返回；
@@ -29,8 +29,8 @@ App 不持有任何和风凭据，全部请求经此代理转发；JWT（Ed25519
 
 ```bash
 curl -s http://127.0.0.1:8080/healthz
-curl -s 'http://127.0.0.1:8080/v7/weather/now?location=116.41,39.92' -i   # X-Cache: MISS
-curl -s 'http://127.0.0.1:8080/v7/weather/now?location=116.41,39.92' -i   # X-Cache: HIT
+curl -s 'http://127.0.0.1:8080/weather/v1/current/39.92/116.41' -i        # X-Cache: MISS
+curl -s 'http://127.0.0.1:8080/weather/v1/current/39.92/116.41' -i        # X-Cache: HIT
 curl -s 'http://127.0.0.1:8080/v7/tropical/storm-list' -i                  # 403
 ```
 
@@ -39,7 +39,7 @@ curl -s 'http://127.0.0.1:8080/v7/tropical/storm-list' -i                  # 403
 | 端点 | 说明 |
 |---|---|
 | `/geo/v2/city/lookup` | 城市搜索 / 坐标反查（注意：新路径带 `/geo` 前缀） |
-| `/v7/weather/now` `/v7/weather/24h` `/v7/weather/7d` | 实时 / 24 小时 / 7 天 |
+| `/weather/v1/current` `/hourly` `/daily`（路径带 `/{纬度}/{经度}`） | 实时 / 24 小时 / 7 天 |
 | `/airquality/v1/current/{lat}/{lon}`（另有 `hourly` `daily`） | 空气质量（**纬度在前**、路径分隔） |
 
 坐标顺序陷阱：天气与城市接口是 `location=经度,纬度`，空气质量 v1 是路径 `纬度/经度`。

@@ -32,6 +32,8 @@ class WeatherViewModel @Inject constructor(
 
     data class UiState(
         val city: GeoCity? = null,
+        /** 已存城市是否读取完毕；读完之前 city == null 不代表“没有城市” */
+        val storedCityRead: Boolean = false,
         val weather: WeatherBundle? = null,
         val warning: si.jacen.aura.domain.model.WeatherWarning? = null,
         val minutely: si.jacen.aura.domain.model.MinutelyPrecip? = null,
@@ -48,6 +50,7 @@ class WeatherViewModel @Inject constructor(
     val uiState: StateFlow<UiState> = _uiState.asStateFlow()
 
     private var loadJob: Job? = null
+    private var locateJob: Job? = null
 
     init {
         viewModelScope.launch {
@@ -55,12 +58,15 @@ class WeatherViewModel @Inject constructor(
                 settings.unit.collect { unit -> _uiState.update { it.copy(unit = unit) } }
             }
             val lastCity = settings.lastCity.first()
-            if (lastCity != null) {
-                _uiState.update { it.copy(city = lastCity) }
+            // 读取期间用户已手动选城则以用户选择为准
+            if (_uiState.value.city != null) {
+                _uiState.update { it.copy(storedCityRead = true) }
+            } else if (lastCity != null) {
+                _uiState.update { it.copy(city = lastCity, storedCityRead = true) }
                 load(initial = true)
             } else {
                 // 无历史城市：等 UI 层定位授权回调（onLocationPermission）驱动
-                _uiState.update { it.copy(initialLoading = false) }
+                _uiState.update { it.copy(initialLoading = false, storedCityRead = true) }
             }
         }
     }
@@ -72,7 +78,7 @@ class WeatherViewModel @Inject constructor(
             return
         }
         if (_uiState.value.locating) return
-        viewModelScope.launch {
+        locateJob = viewModelScope.launch {
             _uiState.update { it.copy(locating = true, error = null) }
             // 反查城市要走网络，后端不可达会抛异常——必须吞掉并降级，否则未捕获异常直接闪退
             val city = try {
@@ -100,9 +106,11 @@ class WeatherViewModel @Inject constructor(
 
     /** 搜索页选定的城市。 */
     fun onCitySelected(city: GeoCity) {
+        // 定位可能耗时数十秒：手动选城后丢弃尚未返回的定位结果，避免被覆盖
+        locateJob?.cancel()
         viewModelScope.launch {
+            _uiState.update { it.copy(city = city, locating = false, needsSetup = false, error = null) }
             settings.setLastCity(city)
-            _uiState.update { it.copy(city = city, needsSetup = false, error = null) }
             load(initial = true)
         }
     }

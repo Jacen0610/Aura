@@ -9,9 +9,9 @@ import si.jacen.aura.data.network.dto.AskDto
 import si.jacen.aura.data.network.dto.GeoLookupDto
 import si.jacen.aura.data.network.dto.MinutelyDto
 import si.jacen.aura.data.network.dto.WeatherAlertDto
+import si.jacen.aura.data.network.dto.WeatherCurrentDto
 import si.jacen.aura.data.network.dto.WeatherDailyDto
 import si.jacen.aura.data.network.dto.WeatherHourlyDto
-import si.jacen.aura.data.network.dto.WeatherNowDto
 
 /**
  * 全部请求指向自建代理（BuildConfig.AURA_API_BASE_URL），
@@ -19,14 +19,29 @@ import si.jacen.aura.data.network.dto.WeatherNowDto
  */
 interface AuraApi {
 
-    @GET("/v7/weather/now")
-    suspend fun weatherNow(@Query("location") location: String): WeatherNowDto
+    /** [latLon] 由 Coordinate.latLonPath 生成：纬度/经度。localTime=true 返回查询地点的当地时间。 */
+    @GET("/weather/v1/current/{latLon}")
+    suspend fun weatherCurrent(
+        @Path("latLon", encoded = true) latLon: String,
+        @Query("lang") lang: String = "zh",
+        @Query("localTime") localTime: Boolean = true,
+    ): WeatherCurrentDto
 
-    @GET("/v7/weather/24h")
-    suspend fun weather24h(@Query("location") location: String): WeatherHourlyDto
+    @GET("/weather/v1/hourly/{latLon}")
+    suspend fun weatherHourly(
+        @Path("latLon", encoded = true) latLon: String,
+        @Query("hours") hours: Int = 24,
+        @Query("lang") lang: String = "zh",
+        @Query("localTime") localTime: Boolean = true,
+    ): WeatherHourlyDto
 
-    @GET("/v7/weather/7d")
-    suspend fun weather7d(@Query("location") location: String): WeatherDailyDto
+    @GET("/weather/v1/daily/{latLon}")
+    suspend fun weatherDaily(
+        @Path("latLon", encoded = true) latLon: String,
+        @Query("days") days: Int = 7,
+        @Query("lang") lang: String = "zh",
+        @Query("localTime") localTime: Boolean = true,
+    ): WeatherDailyDto
 
     /** 实时气象预警（v1，纬度/经度路径） */
     @GET("/weatheralert/v1/current/{latLon}")
@@ -48,7 +63,6 @@ interface AuraApi {
         @Query("number") number: Int = 10,
     ): GeoLookupDto
 
-    /** [latLon] 由 Coordinate.airPath 生成：纬度/经度 */
     @GET("/airquality/v1/current/{latLon}")
     suspend fun airCurrent(@Path("latLon", encoded = true) latLon: String): AirCurrentDto
 

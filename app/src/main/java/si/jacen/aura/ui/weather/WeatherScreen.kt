@@ -75,8 +75,9 @@ fun WeatherScreen(
         viewModel.onLocationPermission(grants.values.any { it })
     }
 
-    LaunchedEffect(Unit) {
-        if (!permissionRequested && state.city == null) {
+    // 必须等已存城市读完再判断，否则冷启动首帧会误触发定位并覆盖手选城市
+    LaunchedEffect(state.storedCityRead) {
+        if (state.storedCityRead && !permissionRequested && state.city == null) {
             permissionRequested = true
             val fine = ContextCompat.checkSelfPermission(
                 context, Manifest.permission.ACCESS_FINE_LOCATION

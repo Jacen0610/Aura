@@ -40,7 +40,7 @@
 | 定位 | 高德定位 SDK（主）→ 系统缓存 → LocationManager 双通道（兜底） |
 | 后端 | Kotlin + Ktor 3.6（CIO）；kotlinx.serialization；systemd 部署 |
 | AI | 智谱 GLM（模型可配置，当前 glm-5.3-flash） |
-| 测试 | App 33 个单元测试；后端 10 个单元测试 |
+| 测试 | App 51 个单元测试；后端 16 个单元测试 |
 
 ## 系统拓扑与数据流
 
@@ -54,7 +54,7 @@
 └────────────────────────────────┼─────────────────────────────┘
                                  ▼
 ┌── 自建后端（Ktor，腾讯云，:8080）─────────────────────────────┐
-│  /v7/* /geo/* /airquality/*   透明转发 → 和风天气 API         │
+│  /weather/* /geo/* /airquality/*  透明转发 → 和风天气 API      │
 │      ├ 路由黑名单（付费接口 403）                             │
 │      ├ 20 分钟内存缓存（X-Cache: HIT/MISS）                   │
 │      ├ 每 IP 限流 30 次/分钟                                  │
@@ -148,6 +148,7 @@ si.jacen.aura
 ```
 Main.kt            路由注册（/healthz、/ai/ask、透明转发）与组装
 AskService.kt      问答：上下文并行拉取 + GLM 调用 + 额度控制
+WeatherContext.kt  精简天气数据供 LLM 使用
 LlmClient.kt       GLM 客户端（重试、thinking 按模型族适配、独立超时）
 QWeatherJwt.kt     Ed25519 JWT 签名（Token 缓存与自动续签）
 TtlCache.kt        内存 TTL 缓存

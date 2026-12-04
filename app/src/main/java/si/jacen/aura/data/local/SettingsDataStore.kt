@@ -27,7 +27,9 @@ private val Context.dataStore by preferencesDataStore(name = "aura_settings")
 private object Keys {
     val UNIT = stringPreferencesKey("unit")
     val LAST_CITY = stringPreferencesKey("last_city")
-    val WEATHER_SNAPSHOT = stringPreferencesKey("weather_snapshot")
+    /** 旧 v7 结构的快照键，仅用于清理 */
+    val WEATHER_SNAPSHOT_V7 = stringPreferencesKey("weather_snapshot")
+    val WEATHER_SNAPSHOT = stringPreferencesKey("weather_snapshot_v1")
     val AIR_SNAPSHOT = stringPreferencesKey("air_snapshot")
     val CALENDAR_ENABLED = stringPreferencesKey("calendar_enabled")
 }
@@ -92,7 +94,10 @@ class SettingsDataStore @Inject constructor(
 
     /** 供 Repository 实现在拉取成功后写入离线快照。 */
     suspend fun saveWeatherSnapshot(snapshot: WeatherSnapshotDto) {
-        context.dataStore.edit { it[Keys.WEATHER_SNAPSHOT] = json.encodeToString(snapshot) }
+        context.dataStore.edit {
+            it.remove(Keys.WEATHER_SNAPSHOT_V7)
+            it[Keys.WEATHER_SNAPSHOT] = json.encodeToString(snapshot)
+        }
     }
 
     suspend fun saveAirSnapshot(snapshot: AirSnapshotDto) {

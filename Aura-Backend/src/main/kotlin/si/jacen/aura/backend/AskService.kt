@@ -57,19 +57,21 @@ class AskService(
         if (parts.size != 2) return@coroutineScope null
         val lon = parts[0].trim().toDoubleOrNull() ?: return@coroutineScope null
         val lat = parts[1].trim().toDoubleOrNull() ?: return@coroutineScope null
-        val airPath = String.format(java.util.Locale.US, "%.2f/%.2f", lat, lon)
+        val latLon = String.format(java.util.Locale.US, "%.2f/%.2f", lat, lon)
 
-        val now = async { fetch("/v7/weather/now", "location=$location") }
-        val hourly = async { fetch("/v7/weather/24h", "location=$location") }
-        val daily = async { fetch("/v7/weather/7d", "location=$location") }
-        val air = async { fetch("/airquality/v1/current/$airPath", "") }
+        // 查询串与 App 请求逐字一致，才能共用缓存、少耗额度
+        val now = async { fetch("/weather/v1/current/$latLon", "lang=zh&localTime=true") }
+        val hourly = async { fetch("/weather/v1/hourly/$latLon", "hours=24&lang=zh&localTime=true") }
+        val daily = async { fetch("/weather/v1/daily/$latLon", "days=7&lang=zh&localTime=true") }
+        val air = async { fetch("/airquality/v1/current/$latLon", "") }
 
+        // 逐小时数据最长，放在最后：万一超限也不会挤掉其他部分
         buildString {
-            append("【实时】").append(now.await() ?: "无数据").append('\n')
-            append("【未来24小时】").append(hourly.await() ?: "无数据").append('\n')
-            append("【未来7天】").append(daily.await() ?: "无数据").append('\n')
-            append("【空气质量】").append(air.await()?.take(600) ?: "无数据")
-        }.take(12000)
+            append("【实时】").append(now.await()?.let(WeatherContext::compact) ?: "无数据").append('\n')
+            append("【空气质量】").append(air.await()?.let(WeatherContext::compact)?.take(600) ?: "无数据").append('\n')
+            append("【未来7天】").append(daily.await()?.let(WeatherContext::compact) ?: "无数据").append('\n')
+            append("【未来24小时】").append(hourly.await()?.let(WeatherContext::compact) ?: "无数据")
+        }.take(MAX_CONTEXT_CHARS)
     }
 
     private suspend fun fetch(path: String, query: String): String? {
@@ -90,6 +92,8 @@ class AskService(
     }
 
     companion object {
+        const val MAX_CONTEXT_CHARS = 12000
+
         private val Json = kotlinx.serialization.json.Json { }
 
         private val SYSTEM_PROMPT = """
