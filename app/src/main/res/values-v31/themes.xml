@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <!-- Android 12+ 启动页：logo 光环落在深蓝底上，进入后与界面无缝衔接 -->
+    <style name="Theme.Aura" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/aura_deep</item>
+        <item name="android:windowSplashScreenBackground">@color/aura_splash</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@mipmap/ic_launcher_foreground</item>
+    </style>
+</resources>

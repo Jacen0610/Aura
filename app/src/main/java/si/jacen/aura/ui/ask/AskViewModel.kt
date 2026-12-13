@@ -29,6 +29,8 @@ class AskViewModel @Inject constructor(
         val city: si.jacen.aura.domain.model.GeoCity? = null,
         val input: String = "",
         val thinking: Boolean = false,
+        /** 正在等回答的问题，让提问立刻出现在对话里 */
+        val pendingQuestion: String? = null,
         val history: List<QaEntry> = emptyList(),
         val error: String? = null,
     )
@@ -57,17 +59,17 @@ class AskViewModel @Inject constructor(
         }
         askJob?.cancel()
         askJob = viewModelScope.launch {
-            _uiState.update { it.copy(thinking = true, error = null, input = "") }
+            _uiState.update { it.copy(thinking = true, pendingQuestion = q, error = null, input = "") }
             try {
                 val answer = aiRepository.ask(city.coordinate, q)
                 _uiState.update {
-                    it.copy(thinking = false, history = it.history + QaEntry(q, answer))
+                    it.copy(thinking = false, pendingQuestion = null, history = it.history + QaEntry(q, answer))
                 }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 _uiState.update {
-                    it.copy(thinking = false, input = q, error = e.userMessage())
+                    it.copy(thinking = false, pendingQuestion = null, input = q, error = e.userMessage())
                 }
             }
         }

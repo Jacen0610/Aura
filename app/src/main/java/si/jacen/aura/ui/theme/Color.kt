@@ -2,10 +2,18 @@ package si.jacen.aura.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-val Purple80 = Color(0xFFD0BCFF)
-val PurpleGrey80 = Color(0xFFCCC2DC)
-val Pink80 = Color(0xFFEFB8C8)
+// 品牌色取自 logo：深蓝夜空 + 长春花蓝 → 淡紫 → 蜜桃 → 金的光环
+val AuraDeep = Color(0xFF081232)
+val AuraNavy = Color(0xFF0E2459)
+val AuraPeriwinkle = Color(0xFF93A9FF)
+val AuraLavender = Color(0xFFC9A8FA)
+val AuraPeach = Color(0xFFFFBE8C)
+val AuraGold = Color(0xFFFFD45E)
+val AuraGlow = Color(0xFFFFF3B0)
+val RainBlue = Color(0xFF9BD8FF)
 
-val Purple40 = Color(0xFF6650a4)
-val PurpleGrey40 = Color(0xFF625b71)
-val Pink40 = Color(0xFF7D5260)
+// 天空背景上的文字层级
+val TextPrimary = Color.White
+val TextSecondary = Color(0xCCFFFFFF)
+val TextTertiary = Color(0x99FFFFFF)
+val Hairline = Color(0x1FFFFFFF)

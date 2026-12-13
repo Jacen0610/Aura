@@ -1,5 +1,6 @@
 package si.jacen.aura.ui.settings
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -8,29 +9,37 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material3.Card
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import si.jacen.aura.domain.model.TempUnit
+import si.jacen.aura.ui.brand.AuraRing
+import si.jacen.aura.ui.brand.AuraWordmark
+import si.jacen.aura.ui.components.GlassCard
+import si.jacen.aura.ui.components.ScreenHeader
+import si.jacen.aura.ui.theme.AuraDeep
+import si.jacen.aura.ui.theme.AuraGold
+import si.jacen.aura.ui.theme.Hairline
+import si.jacen.aura.ui.theme.TextSecondary
+import si.jacen.aura.ui.theme.TextTertiary
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(
     onBack: () -> Unit,
@@ -38,56 +47,47 @@ fun SettingsScreen(
 ) {
     val unit by viewModel.unit.collectAsStateWithLifecycle()
 
-    Column(Modifier.fillMaxSize()) {
-        TopAppBar(
-            title = { Text("设置") },
-            navigationIcon = {
-                IconButton(onClick = onBack) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回")
-                }
-            },
-            colors = TopAppBarDefaults.topAppBarColors(
-                containerColor = MaterialTheme.colorScheme.background,
-            ),
-        )
+    Column(Modifier.fillMaxSize().statusBarsPadding()) {
+        ScreenHeader(title = "设置", onBack = onBack)
 
         Column(
             Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Card(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text("温度单位", style = MaterialTheme.typography.titleSmall)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilterChip(
-                            selected = unit == TempUnit.CELSIUS,
-                            onClick = { viewModel.setUnit(TempUnit.CELSIUS) },
-                            label = { Text("摄氏度 °C") },
-                        )
-                        FilterChip(
-                            selected = unit == TempUnit.FAHRENHEIT,
-                            onClick = { viewModel.setUnit(TempUnit.FAHRENHEIT) },
-                            label = { Text("华氏度 °F") },
-                        )
+            GlassCard(Modifier.fillMaxWidth()) {
+                Text("温度单位", style = MaterialTheme.typography.titleSmall)
+                Spacer(Modifier.height(10.dp))
+                Row(
+                    Modifier.fillMaxWidth().clip(CircleShape).background(Hairline).padding(4.dp).selectableGroup(),
+                ) {
+                    UnitOption("摄氏度 °C", unit == TempUnit.CELSIUS, Modifier.weight(1f)) {
+                        viewModel.setUnit(TempUnit.CELSIUS)
+                    }
+                    UnitOption("华氏度 °F", unit == TempUnit.FAHRENHEIT, Modifier.weight(1f)) {
+                        viewModel.setUnit(TempUnit.FAHRENHEIT)
                     }
                 }
             }
 
-            Card(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("关于", style = MaterialTheme.typography.titleSmall)
-                    SettingInfoRow("版本", viewModel.appVersion)
-                    SettingInfoRow("天气数据", "和风天气")
-                    Text(
-                        "App 不持有任何和风凭据，全部请求经自建代理转发，" +
-                            "付费接口（台风/海洋/辐照）已在代理层黑名单拦截。",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+            GlassCard(Modifier.fillMaxWidth()) {
+                Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                    AuraRing(Modifier.size(132.dp))
+                    AuraWordmark()
+                    Text("感知身边的天气", style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
                 }
+                Spacer(Modifier.height(20.dp))
+                SettingInfoRow("版本", viewModel.appVersion)
+                SettingInfoRow("天气与空气数据", "和风天气")
+                SettingInfoRow("问答模型", "通义千问")
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    "问答由大模型根据天气数据生成，仅供参考。",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = TextTertiary,
+                )
             }
 
             Spacer(Modifier.height(16.dp))
@@ -96,9 +96,24 @@ fun SettingsScreen(
 }
 
 @Composable
+private fun UnitOption(label: String, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    Text(
+        label,
+        style = MaterialTheme.typography.labelLarge,
+        color = if (selected) AuraDeep else Color.White,
+        textAlign = TextAlign.Center,
+        modifier = modifier
+            .clip(CircleShape)
+            .background(if (selected) AuraGold else Color.Transparent)
+            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
+            .padding(vertical = 10.dp),
+    )
+}
+
+@Composable
 private fun SettingInfoRow(label: String, value: String) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-        Text(label, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(value, fontWeight = FontWeight.Medium)
+    Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+        Text(label, style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
+        Text(value, style = MaterialTheme.typography.titleSmall)
     }
 }

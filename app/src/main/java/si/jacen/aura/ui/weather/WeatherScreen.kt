@@ -4,7 +4,6 @@ import android.Manifest
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -12,21 +11,22 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.pulltorefresh.PullToRefreshState
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -36,24 +36,30 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import si.jacen.aura.ui.brand.AuraMark
+import si.jacen.aura.ui.brand.AuraSpinner
 import si.jacen.aura.ui.components.ErrorView
+import si.jacen.aura.ui.components.GlassIconButton
 import si.jacen.aura.ui.components.LoadingView
 import si.jacen.aura.ui.components.OfflineBanner
+import si.jacen.aura.ui.components.ScreenHeader
 import si.jacen.aura.ui.components.SetupCard
-import si.jacen.aura.ui.weather.components.DailyList
-import si.jacen.aura.ui.weather.components.HourlyStrip
+import si.jacen.aura.ui.theme.TextTertiary
+import si.jacen.aura.ui.weather.components.AuraHero
+import si.jacen.aura.ui.weather.components.DailyCard
+import si.jacen.aura.ui.weather.components.DetailGrid
+import si.jacen.aura.ui.weather.components.HourlyCard
 import si.jacen.aura.ui.weather.components.MinutelyDetailSheet
 import si.jacen.aura.ui.weather.components.MinutelyRainCard
 import si.jacen.aura.ui.weather.components.WarningBanner
 import si.jacen.aura.ui.weather.components.WarningDetailSheet
-import si.jacen.aura.ui.weather.components.NowCard
-import si.jacen.aura.ui.weather.components.SectionLabel
+import si.jacen.aura.util.WeatherVisuals
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -98,42 +104,34 @@ fun WeatherScreen(
         }
     }
 
-    Column(Modifier.fillMaxSize()) {
-        TopAppBar(
-            title = {
-                Text(
-                    state.city?.displayName ?: "Aura",
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.clickable { onNavigateSearch() },
-                )
-            },
-            actions = {
-                IconButton(onClick = onNavigateSearch) {
-                    Icon(Icons.Filled.Search, contentDescription = "搜索城市")
-                }
-                IconButton(onClick = onNavigateSettings) {
-                    Icon(Icons.Filled.Settings, contentDescription = "设置")
-                }
-            },
-            colors = TopAppBarDefaults.topAppBarColors(
-                containerColor = MaterialTheme.colorScheme.background,
-            ),
-        )
+    val pullState = rememberPullToRefreshState()
+
+    Column(Modifier.fillMaxSize().statusBarsPadding()) {
+        val observed = WeatherVisuals.shortTime(state.weather?.current?.observedAt ?: "")
+        ScreenHeader(
+            title = state.city?.displayName ?: "Aura",
+            subtitle = if (observed.isBlank()) "Aura · 感知身边的天气" else "Aura · 数据时间 $observed",
+            leading = { AuraMark(Modifier.size(30.dp)) },
+            onTitleClick = onNavigateSearch,
+        ) {
+            GlassIconButton(Icons.Rounded.Search, "搜索城市", onNavigateSearch)
+            GlassIconButton(Icons.Rounded.Settings, "设置", onNavigateSettings)
+        }
 
         PullToRefreshBox(
             isRefreshing = state.refreshing,
             onRefresh = viewModel::refresh,
+            state = pullState,
             modifier = Modifier.fillMaxSize(),
+            indicator = { AuraRefreshIndicator(pullState, state.refreshing, Modifier.align(Alignment.TopCenter)) },
         ) {
             Column(
                 Modifier
                     .fillMaxSize()
                     .verticalScroll(rememberScrollState())
                     .padding(horizontal = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Spacer(Modifier.height(4.dp))
-
                 when {
                     state.initialLoading -> LoadingView(Modifier.fillMaxWidth(), "获取天气中…")
                     // 无城市且尚未落定（定位中/权限流转中）显示加载态，不闪错误页
@@ -146,13 +144,7 @@ fun WeatherScreen(
                         Modifier.fillMaxWidth(),
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        state.error?.let {
-                            Text(
-                                "⚠️ $it",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.error,
-                            )
-                        }
+                        state.error?.let { ErrorNote(it) }
                         SetupCard(
                             locating = state.locating,
                             onUseLocation = {
@@ -173,30 +165,29 @@ fun WeatherScreen(
                     else -> {
                         val weather = state.weather
                         if (weather != null) {
+                            val today = weather.daily.firstOrNull()
                             state.warning?.let {
                                 WarningBanner(warning = it, onClick = { showWarningDetail = true })
                             }
                             if (state.isOfflineData) OfflineBanner(Modifier.fillMaxWidth())
-                            state.error?.let {
-                                Text(
-                                    "⚠️ $it",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.error,
-                                )
-                            }
-                            NowCard(current = weather.current, unit = state.unit)
+                            state.error?.let { ErrorNote(it) }
+                            AuraHero(
+                                current = weather.current,
+                                today = today,
+                                unit = state.unit,
+                                modifier = Modifier.align(Alignment.CenterHorizontally),
+                            )
                             state.minutely?.let {
                                 MinutelyRainCard(minutely = it, onClick = { showMinutelyDetail = true })
                             }
-                            SectionLabel("24 小时预报")
-                            HourlyStrip(hourly = weather.hourly, unit = state.unit)
-                            SectionLabel("7 天预报")
-                            DailyList(daily = weather.daily, unit = state.unit)
-                            WeatherVisualsCredit()
+                            HourlyCard(weather.current, weather.hourly, state.unit)
+                            DailyCard(weather.current, weather.daily, state.unit)
+                            DetailGrid(weather.current, today, state.unit)
+                            DataCredit()
                         }
                     }
                 }
-                Spacer(Modifier.height(16.dp))
+                Spacer(Modifier.height(8.dp))
             }
         }
     }
@@ -211,16 +202,38 @@ fun WeatherScreen(
 }
 
 @Composable
-private fun WeatherVisualsCredit() {
+private fun ErrorNote(message: String) {
+    Text(
+        message,
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.error,
+        modifier = Modifier.padding(horizontal = 4.dp),
+    )
+}
+
+/** 下拉刷新指示器：拉动时光环随之转动，刷新中持续旋转。 */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun AuraRefreshIndicator(state: PullToRefreshState, refreshing: Boolean, modifier: Modifier = Modifier) {
+    val fraction = if (refreshing) 1f else state.distanceFraction.coerceIn(0f, 1.3f)
+    if (fraction <= 0f) return
+    val indicator = modifier.offset(y = (fraction * 52).dp - 40.dp).size(36.dp)
+    if (refreshing) {
+        AuraSpinner(indicator)
+    } else {
+        AuraMark(indicator.graphicsLayer { rotationZ = fraction * 270f; alpha = fraction.coerceAtMost(1f) })
+    }
+}
+
+@Composable
+private fun DataCredit() {
     Row(
-        Modifier.fillMaxWidth().padding(top = 4.dp),
+        Modifier.fillMaxWidth().padding(vertical = 8.dp),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(
-            "数据来源：和风天气",
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.outline,
-        )
+        AuraMark(Modifier.size(14.dp), tint = TextTertiary)
+        Spacer(Modifier.width(6.dp))
+        Text("Aura · 数据来源：和风天气", style = MaterialTheme.typography.labelSmall, color = TextTertiary)
     }
 }

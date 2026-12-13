@@ -1,35 +1,39 @@
 package si.jacen.aura.ui.air
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Icon
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.FavoriteBorder
+import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -38,20 +42,32 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import si.jacen.aura.domain.model.AirHourlyItem
 import si.jacen.aura.domain.model.AirIndex
 import si.jacen.aura.domain.model.AirPollutant
+import si.jacen.aura.ui.brand.AuraGauge
+import si.jacen.aura.ui.brand.AuraMark
+import si.jacen.aura.ui.components.CardTitle
 import si.jacen.aura.ui.components.ErrorView
+import si.jacen.aura.ui.components.GlassCard
 import si.jacen.aura.ui.components.LoadingView
 import si.jacen.aura.ui.components.OfflineBanner
-import si.jacen.aura.ui.weather.components.SectionLabel
+import si.jacen.aura.ui.components.ScreenHeader
+import si.jacen.aura.ui.theme.Hairline
+import si.jacen.aura.ui.theme.LocalSky
+import si.jacen.aura.ui.theme.TextSecondary
+import si.jacen.aura.ui.theme.TextTertiary
 import si.jacen.aura.util.AirStandards
 import si.jacen.aura.util.WeatherVisuals
 
@@ -62,17 +78,11 @@ fun AirScreen(viewModel: AirViewModel = hiltViewModel()) {
     var selectedPollutant by remember { mutableStateOf<AirPollutant?>(null) }
     var showAqiDetail by remember { mutableStateOf(false) }
 
-    Column(Modifier.fillMaxSize()) {
-        TopAppBar(
-            title = {
-                Text(
-                    state.city?.displayName?.let { "空气 · $it" } ?: "空气",
-                    fontWeight = FontWeight.SemiBold,
-                )
-            },
-            colors = TopAppBarDefaults.topAppBarColors(
-                containerColor = MaterialTheme.colorScheme.background,
-            ),
+    Column(Modifier.fillMaxSize().statusBarsPadding()) {
+        ScreenHeader(
+            title = "空气质量",
+            subtitle = state.city?.displayName,
+            leading = { AuraMark(Modifier.size(30.dp)) },
         )
 
         PullToRefreshBox(
@@ -85,31 +95,30 @@ fun AirScreen(viewModel: AirViewModel = hiltViewModel()) {
                     .fillMaxSize()
                     .verticalScroll(rememberScrollState())
                     .padding(horizontal = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Spacer(Modifier.height(4.dp))
+                val air = state.air
                 when {
                     state.loading -> LoadingView(Modifier.fillMaxWidth(), "获取空气质量中…")
-                    state.air == null -> ErrorView(message = state.error ?: "暂无数据")
+                    air == null -> ErrorView(
+                        message = state.error ?: if (state.city == null) "先在天气页选择城市" else "暂无数据",
+                        onRetry = if (state.city != null) viewModel::refresh else null,
+                    )
                     else -> {
-                        val air = state.air
-                        if (air != null) {
-                            if (state.isOfflineData) OfflineBanner(Modifier.fillMaxWidth())
-                            air.primaryIndex?.let { primary ->
-                                AqiCard(
-                                    index = primary,
-                                    onOpenDetail = { showAqiDetail = true },
-                                )
-                            }
-                            air.pollutants.takeIf { it.isNotEmpty() }?.let {
-                                SectionLabel("污染物浓度")
-                                PollutantGrid(it, onClick = { selectedPollutant = it })
-                            }
-                            if (air.hourly.isNotEmpty()) {
-                                SectionLabel("未来 24 小时 AQI")
-                                AirHourlyRow(air.hourly)
-                            }
-                            HealthAdviceCard(air.primaryIndex)
+                        if (state.isOfflineData) OfflineBanner(Modifier.fillMaxWidth())
+                        air.primaryIndex?.let { primary ->
+                            AqiHero(
+                                index = primary,
+                                onOpenDetail = { showAqiDetail = true },
+                                modifier = Modifier.align(Alignment.CenterHorizontally),
+                            )
+                        }
+                        HealthAdviceCard(air.primaryIndex)
+                        if (air.pollutants.isNotEmpty()) {
+                            PollutantGrid(air.pollutants, onClick = { selectedPollutant = it })
+                        }
+                        if (air.hourly.isNotEmpty()) {
+                            AirHourlyCard(air.hourly, banded = air.primaryIndex?.code in BANDED_STANDARDS)
                         }
                     }
                 }
@@ -136,266 +145,64 @@ fun AirScreen(viewModel: AirViewModel = hiltViewModel()) {
     }
 }
 
-/** 污染物详情底部弹层：当前等级 + 单项 IAQI + 国标分级区间表。 */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun PollutantDetailSheet(pollutant: AirPollutant, onDismiss: () -> Unit) {
-    val level = remember(pollutant) { AirStandards.evaluate(pollutant) }
-    ModalBottomSheet(onDismissRequest = onDismiss) {
-        Column(
-            Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(bottom = 32.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Text(pollutant.name, style = MaterialTheme.typography.titleLarge)
-            if (level == null) {
-                Text(
-                    "当前浓度 ${formatConcentration(pollutant.value)} ${pollutant.unit}\n该污染物暂无国标分级对照",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                )
-            } else {
-                val levelColor = Color(level.colorHex)
-                val lightTheme = MaterialTheme.colorScheme.surface.luminance() > 0.5f
-                Text(
-                    "${formatConcentration(pollutant.value)} ${pollutant.unit}",
-                    style = MaterialTheme.typography.displaySmall,
-                    fontWeight = FontWeight.Bold,
-                    color = levelColor.asTextColor(lightTheme),
-                )
-                Text(
-                    "${level.category} · 单项指数 IAQI ${level.iaqi}",
-                    style = MaterialTheme.typography.bodyLarge,
-                )
-                Column(
-                    Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    level.bands.forEach { band ->
-                        val bandColor = Color(band.colorHex)
-                        Row(
-                            Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(
-                                    if (band.isCurrent) MaterialTheme.colorScheme.primaryContainer
-                                    else Color.Transparent
-                                )
-                                .padding(horizontal = 12.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Box(
-                                Modifier
-                                    .size(10.dp)
-                                    .clip(RoundedCornerShape(50))
-                                    .background(bandColor)
-                            )
-                            Spacer(Modifier.width(10.dp))
-                            Text(
-                                band.category,
-                                style = MaterialTheme.typography.bodyMedium,
-                                modifier = Modifier.weight(1f),
-                            )
-                            Text(
-                                "${band.rangeText} ${pollutant.unit}",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                            Spacer(Modifier.width(16.dp))
-                            if (band.isCurrent) {
-                                Text(
-                                    "当前",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.primary,
-                                    fontWeight = FontWeight.Bold,
-                                )
-                            }
-                        }
-                    }
-                }
-                Text(
-                    "分级依据：生态环境部《环境空气质量指数（AQI）技术规定》HJ 633-2012。\n实时浓度按标准对应时限的浓度区间对照，供理解数值水平参考。",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.outline,
-                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                )
-            }
-        }
-    }
-}
+/** 这两套标准的分档与六级色一致，可以按数值着色；其他标准量纲不同。 */
+private val BANDED_STANDARDS = setOf("cn-mee", "us-epa")
 
-@Composable
-private fun AqiCard(index: AirIndex, onOpenDetail: () -> Unit) {
-    val aqiColor = Color(index.red / 255f, index.green / 255f, index.blue / 255f)
-    val lightTheme = MaterialTheme.colorScheme.surface.luminance() > 0.5f
-    // 容器底色 = surface 与 AQI 色轻混（16%），柔和而非整块纯色
-    val container = lerp(MaterialTheme.colorScheme.surface, aqiColor, 0.16f)
-    Card(
-        Modifier.fillMaxWidth().clickable(onClick = onOpenDetail),
-        colors = CardDefaults.cardColors(containerColor = container),
-    ) {
-        androidx.compose.foundation.layout.Box {
-            Icon(
-                Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(top = 10.dp, end = 12.dp),
-            )
-            Column(
-                Modifier.fillMaxWidth().padding(20.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-            Text(
-                index.display,
-                style = MaterialTheme.typography.displayLarge,
-                fontWeight = FontWeight.Bold,
-                color = aqiColor.asTextColor(lightTheme),
-            )
-            Spacer(Modifier.height(6.dp))
-            Text(
-                index.category,
-                style = MaterialTheme.typography.titleMedium,
-                color = aqiColor.onBandColor(),
-                modifier = Modifier
-                    .background(aqiColor, RoundedCornerShape(50))
-                    .padding(horizontal = 18.dp, vertical = 4.dp),
-            )
-            Spacer(Modifier.height(10.dp))
-            Text(
-                buildString {
-                    append(index.name)
-                    index.primaryPollutantName?.let { append(" · 首要污染物：").append(it) }
-                },
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            }
-        }
-    }
-}
+private val AirIndex.officialColor: Color get() = Color(red / 255f, green / 255f, blue / 255f)
 
-@Composable
-private fun PollutantGrid(pollutants: List<AirPollutant>, onClick: (AirPollutant) -> Unit) {
-    pollutants.chunked(3).forEach { rowItems ->
-        Row(
-            Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            rowItems.forEach { p ->
-                // 按国标等级着色：容器 = surface 与等级官方色 16% 轻混，数值/等级用等级色
-                val level = remember(p) { AirStandards.evaluate(p) }
-                val lightTheme = MaterialTheme.colorScheme.surface.luminance() > 0.5f
-                val levelColor = level?.let { Color(it.colorHex) }
-                val textColor = levelColor?.asTextColor(lightTheme)
-                Card(
-                    Modifier.weight(1f).clickable { onClick(p) },
-                    colors = if (levelColor != null) {
-                        CardDefaults.cardColors(
-                            containerColor = lerp(MaterialTheme.colorScheme.surface, levelColor, 0.16f),
-                        )
-                    } else {
-                        CardDefaults.cardColors()
-                    },
-                ) {
-                    androidx.compose.foundation.layout.Box(
-                        Modifier.fillMaxWidth(),
-                    ) {
-                        Icon(
-                            Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
-                            modifier = Modifier
-                                .align(Alignment.CenterEnd),
-                        )
-                        Column(
-                            Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 14.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                        ) {
-                        Text(
-                            p.name,
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        Text(
-                            formatConcentration(p.value),
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.SemiBold,
-                            color = textColor ?: Color.Unspecified,
-                        )
-                        if (level != null && textColor != null) {
-                            Text(
-                                "${p.unit} · ${level.category}",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = textColor,
-                            )
-                        } else {
-                            Text(
-                                p.unit,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.outline,
-                            )
-                        }
-                        }
-                    }
-                }
-            }
-            repeat(3 - rowItems.size) { Spacer(Modifier.weight(1f)) }
-        }
-    }
-}
-
-/**
- * 官方等级色做文字色时按背景明暗双向自适应，保证可读性：
- * - 浅色主题：过亮的色（黄/亮绿/橙）向黑压暗；
- * - 深色主题：过暗的色（严重污染的褐红）向白提亮。
- */
-private fun Color.asTextColor(lightTheme: Boolean): Color {
-    val lum = 0.299f * red + 0.587f * green + 0.114f * blue
-    return if (lightTheme) {
-        if (lum <= 0.45f) this
-        else lerp(this, Color.Black, ((lum - 0.42f) / lum).coerceIn(0f, 0.6f))
-    } else {
-        if (lum >= 0.18f) this
-        else lerp(this, Color.White, ((0.20f - lum) / 0.20f).coerceIn(0f, 0.5f))
-    }
-}
+/** 重度、严重污染的官方色在深色背景上看不清，提亮后再用于文字与图形。 */
+private fun Color.onSky(): Color = if (luminance() < 0.18f) lerp(this, Color.White, 0.4f) else this
 
 /** 等级色胶囊的文字色：亮底黑字、暗底白字（官方 AQI 配色的通行做法）。 */
 private fun Color.onBandColor(): Color =
-    if (0.299f * red + 0.587f * green + 0.114f * blue > 0.6f) Color.Black else Color.White
+    if (0.299f * red + 0.587f * green + 0.114f * blue > 0.6f) Color(0xFF14224A) else Color.White
 
 private fun formatConcentration(value: Double): String =
     if (value >= 100) value.toInt().toString() else String.format(java.util.Locale.US, "%.1f", value)
 
+/** 光环仪表：亮起的弧长代表污染程度，颜色即官方等级色。 */
 @Composable
-private fun AirHourlyRow(hourly: List<AirHourlyItem>) {
-    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        items(hourly, key = { it.time }) { item ->
-            Card {
-                Column(
-                    Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    Text(
-                        WeatherVisuals.localTime(item.time),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Text(
-                        item.display,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                    Text(
-                        item.category,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.outline,
-                    )
-                }
+private fun AqiHero(index: AirIndex, onOpenDetail: () -> Unit, modifier: Modifier = Modifier) {
+    val color = index.officialColor
+    val fraction = if (index.code in BANDED_STANDARDS) (index.aqi / 300f).coerceIn(0.04f, 1f) else 1f
+    Column(modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+        AuraGauge(
+            fraction,
+            color.onSky(),
+            Modifier.widthIn(max = 340.dp).fillMaxWidth(0.86f).aspectRatio(1f)
+                .clip(CircleShape).clickable(onClick = onOpenDetail),
+        ) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(index.display, style = MaterialTheme.typography.displayLarge)
+                Text(
+                    index.category,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = color.onBandColor(),
+                    modifier = Modifier.background(color, CircleShape).padding(horizontal = 18.dp, vertical = 3.dp),
+                )
+                Spacer(Modifier.height(8.dp))
+                Text(index.name, style = MaterialTheme.typography.labelMedium, color = TextTertiary)
             }
+        }
+        Row(
+            Modifier
+                .clip(CircleShape)
+                .background(LocalSky.current.card)
+                .border(0.8.dp, Hairline, CircleShape)
+                .clickable(onClick = onOpenDetail)
+                .padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                index.primaryPollutantName?.let { "首要污染物 $it" } ?: "查看分级标准",
+                style = MaterialTheme.typography.labelLarge,
+            )
+            Icon(
+                Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                contentDescription = "查看详情",
+                tint = TextSecondary,
+                modifier = Modifier.size(20.dp),
+            )
         }
     }
 }
@@ -410,19 +217,102 @@ private fun HealthAdviceCard(index: AirIndex?) {
     }
     if (advices.isEmpty()) return
 
-    Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            advices.forEach { (title, body) ->
-                Column {
+    GlassCard(Modifier.fillMaxWidth()) {
+        CardTitle(Icons.Rounded.FavoriteBorder, "健康建议")
+        advices.forEach { (title, body) ->
+            Spacer(Modifier.height(10.dp))
+            Text(title, style = MaterialTheme.typography.titleSmall)
+            Text(body, style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
+        }
+    }
+}
+
+@Composable
+private fun PollutantGrid(pollutants: List<AirPollutant>, onClick: (AirPollutant) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        pollutants.chunked(3).forEach { rowItems ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                rowItems.forEach { p ->
+                    val level = remember(p) { AirStandards.evaluate(p) }
+                    val levelColor = level?.let { Color(it.colorHex).onSky() }
+                    GlassCard(
+                        Modifier.weight(1f),
+                        onClick = { onClick(p) },
+                        contentPadding = PaddingValues(12.dp),
+                    ) {
+                        Text(p.name, style = MaterialTheme.typography.labelMedium, color = TextSecondary)
+                        Text(
+                            formatConcentration(p.value),
+                            style = MaterialTheme.typography.headlineSmall,
+                            maxLines = 1,
+                        )
+                        Text(
+                            p.unit,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = TextTertiary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        LevelBar(level?.let { it.iaqi / 300f } ?: 0f, levelColor)
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            level?.category ?: "—",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = levelColor ?: TextTertiary,
+                        )
+                    }
+                }
+                repeat(3 - rowItems.size) { Spacer(Modifier.weight(1f)) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LevelBar(fraction: Float, color: Color?) {
+    Canvas(Modifier.fillMaxWidth().height(4.dp)) {
+        val radius = CornerRadius(size.height / 2)
+        drawRoundRect(Color(0x26FFFFFF), cornerRadius = radius)
+        if (color != null) {
+            val width = (size.width * fraction.coerceIn(0f, 1f)).coerceAtLeast(size.height)
+            drawRoundRect(color, size = Size(width, size.height), cornerRadius = radius)
+        }
+    }
+}
+
+@Composable
+private fun AirHourlyCard(hourly: List<AirHourlyItem>, banded: Boolean) {
+    GlassCard(Modifier.fillMaxWidth(), contentPadding = PaddingValues(vertical = 14.dp)) {
+        CardTitle(Icons.Rounded.Schedule, "未来 24 小时 AQI", Modifier.padding(horizontal = 16.dp))
+        Spacer(Modifier.height(12.dp))
+        Row(
+            Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 10.dp),
+            verticalAlignment = Alignment.Bottom,
+        ) {
+            hourly.forEach { item ->
+                val color = if (banded) {
+                    Color(AQI_BANDS.first { item.aqi <= it.hi || it === AQI_BANDS.last() }.colorHex).onSky()
+                } else {
+                    Color(0xB3FFFFFF)
+                }
+                Column(Modifier.width(48.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(item.display, style = MaterialTheme.typography.labelMedium)
+                    Spacer(Modifier.height(4.dp))
+                    Canvas(Modifier.width(10.dp).height(72.dp)) {
+                        val h = size.height * (item.aqi / 200f).coerceIn(0.1f, 1f)
+                        drawRoundRect(
+                            color,
+                            topLeft = Offset(0f, size.height - h),
+                            size = Size(size.width, h),
+                            cornerRadius = CornerRadius(size.width / 2),
+                        )
+                    }
+                    Spacer(Modifier.height(6.dp))
                     Text(
-                        title,
-                        style = MaterialTheme.typography.titleSmall,
-                        color = MaterialTheme.colorScheme.primary,
-                    )
-                    Text(
-                        body,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        WeatherVisuals.localTime(item.time),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = TextTertiary,
                     )
                 }
             }
@@ -430,114 +320,132 @@ private fun HealthAdviceCard(index: AirIndex?) {
     }
 }
 
+/** 污染物详情底部弹层：当前等级 + 单项 IAQI + 国标分级区间表。 */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun PollutantDetailSheet(pollutant: AirPollutant, onDismiss: () -> Unit) {
+    val level = remember(pollutant) { AirStandards.evaluate(pollutant) }
+    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = MaterialTheme.colorScheme.surfaceContainerLow) {
+        Column(
+            Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
+                .padding(horizontal = 24.dp).padding(bottom = 32.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text(pollutant.name, style = MaterialTheme.typography.titleLarge)
+            if (level == null) {
+                Text(
+                    "当前浓度 ${formatConcentration(pollutant.value)} ${pollutant.unit}\n该污染物暂无国标分级对照",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = TextSecondary,
+                    textAlign = TextAlign.Center,
+                )
+            } else {
+                Text(
+                    "${formatConcentration(pollutant.value)} ${pollutant.unit}",
+                    style = MaterialTheme.typography.displaySmall,
+                    color = Color(level.colorHex).onSky(),
+                )
+                Text("${level.category} · 单项指数 IAQI ${level.iaqi}", style = MaterialTheme.typography.bodyLarge)
+                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    level.bands.forEach { band ->
+                        BandRow(band.category, "${band.rangeText} ${pollutant.unit}", Color(band.colorHex), band.isCurrent)
+                    }
+                }
+                Text(
+                    "分级依据：生态环境部《环境空气质量指数（AQI）技术规定》HJ 633-2012。\n实时浓度按标准对应时限的浓度区间对照，供理解数值水平参考。",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = TextTertiary,
+                    textAlign = TextAlign.Center,
+                )
+            }
+        }
+    }
+}
+
+/** 分级标尺的一行，当前档高亮。 */
+@Composable
+private fun BandRow(label: String, range: String, color: Color, current: Boolean) {
+    val shape = RoundedCornerShape(12.dp)
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(if (current) Color(0x24FFFFFF) else Color.Transparent)
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(10.dp).background(color.onSky(), CircleShape))
+        Spacer(Modifier.width(10.dp))
+        Text(label, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+        Text(range, style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
+        Box(Modifier.width(48.dp), contentAlignment = Alignment.CenterEnd) {
+            if (current) Text("当前", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+        }
+    }
+}
 
 /** AQI 官方分级档位（六档） */
 private data class AqiBand(val label: String, val colorHex: Long, val range: String, val lo: Int, val hi: Int)
 
 private val AQI_BANDS = listOf(
-    AqiBand("优", si.jacen.aura.util.AirStandards.bandColors[0], "0~50", 0, 50),
-    AqiBand("良", si.jacen.aura.util.AirStandards.bandColors[1], "51~100", 51, 100),
-    AqiBand("轻度污染", si.jacen.aura.util.AirStandards.bandColors[2], "101~150", 101, 150),
-    AqiBand("中度污染", si.jacen.aura.util.AirStandards.bandColors[3], "151~200", 151, 200),
-    AqiBand("重度污染", si.jacen.aura.util.AirStandards.bandColors[4], "201~300", 201, 300),
-    AqiBand("严重污染", si.jacen.aura.util.AirStandards.bandColors[5], ">300", 301, 500),
+    AqiBand("优", AirStandards.bandColors[0], "0~50", 0, 50),
+    AqiBand("良", AirStandards.bandColors[1], "51~100", 51, 100),
+    AqiBand("轻度污染", AirStandards.bandColors[2], "101~150", 101, 150),
+    AqiBand("中度污染", AirStandards.bandColors[3], "151~200", 151, 200),
+    AqiBand("重度污染", AirStandards.bandColors[4], "201~300", 201, 300),
+    AqiBand("严重污染", AirStandards.bandColors[5], ">300", 301, 500),
 )
 
 /** AQI 详情层：官方六档标尺（高亮当前档）+ 各污染物分指数（实时近似）。 */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun AqiDetailSheet(index: AirIndex, pollutants: List<AirPollutant>, onDismiss: () -> Unit) {
-    val lightTheme = MaterialTheme.colorScheme.surface.luminance() > 0.5f
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = MaterialTheme.colorScheme.surfaceContainerLow) {
         Column(
-            Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(bottom = 32.dp),
+            Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
+                .padding(horizontal = 24.dp).padding(bottom = 32.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            val official = Color(index.red / 255f, index.green / 255f, index.blue / 255f)
-            Text(
-                index.display,
-                style = MaterialTheme.typography.displayMedium,
-                fontWeight = FontWeight.Bold,
-                color = official.asTextColor(lightTheme),
-            )
+            val official = index.officialColor
+            Text(index.display, style = MaterialTheme.typography.displayMedium, color = official.onSky())
             Text(
                 index.category,
                 style = MaterialTheme.typography.titleMedium,
                 color = official.onBandColor(),
-                modifier = Modifier
-                    .background(official, RoundedCornerShape(50))
-                    .padding(horizontal = 18.dp, vertical = 4.dp),
+                modifier = Modifier.background(official, CircleShape).padding(horizontal = 18.dp, vertical = 4.dp),
             )
 
-            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 AQI_BANDS.forEach { band ->
-                    val isCurrent = index.aqi in band.lo..band.hi
-                    val bandColor = Color(band.colorHex)
-                    Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(
-                                if (isCurrent) MaterialTheme.colorScheme.primaryContainer else Color.Transparent
-                            )
-                            .padding(horizontal = 12.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Box(
-                            Modifier
-                                .size(10.dp)
-                                .clip(RoundedCornerShape(50))
-                                .background(bandColor)
-                        )
-                        Spacer(Modifier.width(10.dp))
-                        Text(band.label, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-                        Text(
-                            band.range,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        Spacer(Modifier.width(16.dp))
-                        if (isCurrent) {
-                            Text(
-                                "当前",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.primary,
-                                fontWeight = FontWeight.Bold,
-                            )
-                        }
-                    }
+                    BandRow(band.label, band.range, Color(band.colorHex), index.aqi in band.lo..band.hi)
                 }
             }
 
             if (pollutants.isNotEmpty()) {
-                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(
-                        "各污染物分指数 IAQI（按实时浓度近似）",
-                        style = MaterialTheme.typography.titleSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("各污染物分指数 IAQI（按实时浓度近似）", style = MaterialTheme.typography.titleSmall)
                     pollutants.forEach { p ->
                         val level = remember(p) { AirStandards.evaluate(p) }
                         Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
-                            Text(p.name, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
-                            Text(
-                                level?.iaqi?.toString() ?: "—",
-                                style = MaterialTheme.typography.bodySmall,
-                                fontWeight = FontWeight.SemiBold,
-                            )
-                            Spacer(Modifier.width(8.dp))
-                            Text(
-                                if (p.name == index.primaryPollutantName) "首要" else "",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.primary,
-                            )
+                            Text(p.name, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                            Text(level?.iaqi?.toString() ?: "—", style = MaterialTheme.typography.titleSmall)
+                            Box(Modifier.width(48.dp), contentAlignment = Alignment.CenterEnd) {
+                                if (p.name == index.primaryPollutantName) {
+                                    Text(
+                                        "首要",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.primary,
+                                    )
+                                }
+                            }
                         }
                     }
                     Text(
                         "综合 AQI = 各分指数最大值。官方 AQI 基于 24 小时平均浓度，分指数为实时浓度近似对照，两者可能略有差异。",
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.outline,
+                        color = TextTertiary,
                     )
                 }
             }
