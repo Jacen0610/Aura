@@ -396,5 +396,4 @@ cd Aura-Backend
 | 分支 | 用途 |
 |---|---|
 | `main` | 正统版本：自建后端 + 高德定位 + 通义千问 |
-| `feature/ui-aura` | 1.0 版的开发分支（界面改版、设置页“关于”、release 签名），已合入 `main`，可以删除 |
 | `legacy/firebase` | 早期基于 Firebase + Gemini 的方案存档。若将来面向海外市场（Google 服务可用环境），可作为定位/AI 侧的参考实现 |
