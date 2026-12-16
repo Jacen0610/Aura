@@ -2,11 +2,12 @@
   <img src="docs/logo.png" width="120" alt="Aura logo" />
   <h1>Aura</h1>
   <p>天气应用 + 自建后端服务（Kotlin · Compose · Ktor · 通义千问）</p>
+  <p>版本 1.0 · 作者 Jacen、Claude Sonnet 5.5</p>
 
-  <img src="docs/screenshots/weather.jpg" width="200" alt="天气页" />
+  <img src="docs/screenshots/weather-day.jpg" width="200" alt="天气页·白天" />
+  <img src="docs/screenshots/weather-rain.jpg" width="200" alt="天气页·雨天" />
   <img src="docs/screenshots/air.jpg" width="200" alt="空气页" />
-  <img src="docs/screenshots/air-detail.jpg" width="200" alt="污染物分级详情" />
-  <img src="docs/screenshots/ai.jpg" width="200" alt="AI 问答页" />
+  <img src="docs/screenshots/ask.jpg" width="200" alt="问 Aura" />
 </div>
 
 > **接手开发（人或 AI）请先读：[接手须知](#接手须知)、[改动记录](#改动记录)、[已知问题与待办](#已知问题与待办)，
@@ -27,9 +28,6 @@
 6. **城市范围是全球**（曾短暂限定为中国，已撤回，不要再加回国家限制）。
 7. 包名统一 `si.jacen.*`。
 8. **界面要与名称、logo 联动**（项目负责人要求），做界面改动前先读下面的“视觉设计”。
-
-> `AGENTS.md` 的“项目概况”一节有过时描述（AI Tab 已不是占位；`Aura-Backend/` 的源码已入库，
-> 只有凭据与构建产物被忽略）。它的“硬性规则”仍然有效。
 
 ### 使用的外部接口
 
@@ -60,6 +58,18 @@
 - 顶栏自己处理状态栏间距（`ScreenHeader` + `statusBarsPadding`），`Scaffold` 不再重复添加。
 - 环内文字的字体放大上限为 1.1；其余页面跟随系统字体大小。
 
+### 版本与署名
+
+- 版本号在 `app/build.gradle.kts`：`versionName` 写 `1.0` 这样的可读版本；`versionCode`
+  = 主版本 × 10000 + 次版本 × 100 + 修订号（1.0 即 10000，1.2.3 即 10203），**只增不减**，否则已安装的手机无法升级。
+- 设置页的“关于”区块（`ui/settings/AboutSection.kt`）自动显示版本号、构建号和包名，不用手改；
+  作者署名在同文件的 `authors` 列表里增删；数据来源和开源组件文案也在这个文件。
+- 作者头像：两人都是自绘的字母头像（光环渐变描边），没有图片资源。
+  **没有使用任何 Anthropic / Claude 官方图标**：按 [Anthropic 商标使用规定](https://www.anthropic.com/legal/trademark-guidelines)，
+  使用其商标须事先获得批准、不得改动、不得暗示背书；申请邮箱 marketing@anthropic.com。
+  拿到书面许可之前不要加。
+- 新增依赖时记得同步“开源组件”一栏，并先确认其服务器国内可达（见 AGENTS.md）。
+
 ### 容易踩的坑
 
 - **坐标顺序**：天气 v1、预警、空气是路径“纬度/经度”；城市、分钟降水、问答是 `location=经度,纬度`。
@@ -76,6 +86,24 @@
 - **`deploy.sh` 会用本机的 `config.properties` 和私钥覆盖服务器上的**。
 
 ## 改动记录
+
+### 2026-12-16 · 1.0 版
+
+- 版本号由 0.1.0 改为 **1.0**（`versionCode` 1 → 10000，换成上面的编码规则，保证高于早期安装包）。
+- 设置页“关于”重做为四张卡片：品牌与版本（版本号、构建号、包名）、作者（Jacen、Claude Sonnet 5.5，字母头像）、
+  数据与服务（和风天气、高德定位、通义千问及免责说明）、开源组件（Apache License 2.0 说明）。
+- 新增 release 签名配置：从 `local.properties` 读取，密钥库放仓库之外；`.gitignore` 补了 `*.jks` 等密钥库后缀；
+  release 可单独指定高德 Key（`amap.key.release`）。详见“构建与运行 → 发布构建”。
+- **修复 release 构建失败**：此前从未构建过 release，R8 因高德 SDK 引用了缺失的类而报错。补了 R8 建议的
+  2 条 `-dontwarn` 和高德官方文档里的 1 条 `-keep`，现可正常构建。
+- 展示图重拍：新增白天（`weather-day`）、天气细节（`weather-detail`）、问答的实际回答（`ask`）、设置页“关于”（`about`）
+  四张；`weather.jpg` 改名为 `weather-rain.jpg`，旧的 `ai.jpg`（空状态）由 `ask.jpg` 取代。雨天、空气两张是 12-13 在南京拍的，
+  其余是 12-16 在悉尼拍的，均为线上实时数据。
+- 更正 `AGENTS.md` 项目概况里两处过时描述（AI Tab 已不是占位；`Aura-Backend/` 源码已入库）；硬性规则未动。
+- 没有新增依赖，没有改动接口调用。
+- 验证：App 58 个单元测试通过；在 API 37 模拟器上确认设置页显示正常、安装包版本为 1.0（10000）；
+  release 包（已签名）在模拟器上跑通了启动、定位、天气、空气和问答，无崩溃。
+  **尚未在真机上验证。**
 
 ### 2026-12-13 · 界面改版
 
@@ -139,27 +167,37 @@
 - 缓存统一 20 分钟，对预警和分钟降水偏长。
 - 背景与光环是持续动画，耗电与低端机帧率尚未在真机上测量。
 - 问答非流式；可做流式输出。
+- 国外城市的名称与气象预警正文是英文原文（和风没有提供译文），会和中文界面混排。
 - 候选功能：每日一句话、时机建议卡、拍照识云、桌面小部件、HTTPS 域名。
+
+**发布**
+
+- release 包还没在真机上验证过（模拟器上已跑通启动、定位、天气、空气、问答）。
+- 高德 Key 的“发布版安全码 SHA1”必须与 release 密钥库的指纹一致，否则 release 下高德定位失败、回退到系统定位
+  （见“构建与运行 → 发布构建”）。
 
 ## 应用截图
 
-| 天气页 | 空气页 |
-|---|---|
-| 光环环抱实时气温，下接降水、24 小时与 7 天预报、细节指标 | 光环即 AQI 仪表，附健康建议与污染物 |
-| ![天气页](docs/screenshots/weather.jpg) | ![空气页](docs/screenshots/air.jpg) |
+天气页：光环环抱实时气温，天空随天气与城市当地的昼夜换色。
 
-| 污染物分级详情 | AI 问答 |
-|---|---|
-| 点击卡片查看国标 HJ 633-2012 分级区间 | 问 Aura：自然语言提问，基于真实数据作答 |
-| ![污染物详情](docs/screenshots/air-detail.jpg) | ![AI 问答](docs/screenshots/ai.jpg) |
+| 白天 | 雨天 | 细节指标 |
+|:---:|:---:|:---:|
+| <img src="docs/screenshots/weather-day.jpg" width="240" alt="天气页·白天" /> | <img src="docs/screenshots/weather-rain.jpg" width="240" alt="天气页·雨天" /> | <img src="docs/screenshots/weather-detail.jpg" width="240" alt="天气页·细节指标" /> |
+| 悉尼清晨 | 南京傍晚：雨滴与未来两小时降水 | 紫外线、日出日落、风向盘、湿度、体感、能见度、气压、降水量 |
+
+| 空气页 | 污染物分级详情 | 问 Aura | 设置 · 关于 |
+|:---:|:---:|:---:|:---:|
+| <img src="docs/screenshots/air.jpg" width="180" alt="空气页" /> | <img src="docs/screenshots/air-detail.jpg" width="180" alt="污染物分级详情" /> | <img src="docs/screenshots/ask.jpg" width="180" alt="问 Aura" /> | <img src="docs/screenshots/about.jpg" width="180" alt="设置·关于" /> |
+| 光环即 AQI 仪表，附健康建议与污染物 | 点击卡片查看国标 HJ 633-2012 分级区间 | 自然语言提问，基于该城市的真实数据作答 | 版本、作者、数据来源、开源组件 |
 
 ## 功能总览
 
 | 端 | 功能 |
 |---|---|
-| App · 天气 Tab | 实时天气 + 24 小时逐时 + 7 天预报；三级定位（高德/缓存/系统）；城市搜索；离线快照兜底；下拉刷新 |
+| App · 天气 Tab | 实时天气（光环环抱气温）+ 气象预警 + 未来两小时降水 + 24 小时温度曲线 + 7 天温度区间条 + 紫外线 / 日出日落 / 风向 / 湿度 / 体感 / 能见度 / 气压 / 降水量；天空随天气与当地昼夜变化；三级定位（高德/缓存/系统）；全球城市搜索；离线快照兜底；下拉刷新 |
 | App · 空气 Tab | 多标准 AQI + 污染物浓度卡片（点击查看国标 HJ 633-2012 分级区间）+ 24h AQI 趋势 + 健康建议 |
 | App · 问 Aura | **天气问答**：自然语言提问，基于该城市实时与预报数据作答；右上角进入**日程天气**（未来 7 天日程 × 天气匹配，全本地计算） |
+| App · 设置 | 温度单位（°C / °F）；关于：版本与构建号、作者、数据来源与免责说明、开源组件 |
 | 后端 | 和风天气 API 透明代理（JWT 签名、付费接口黑名单、缓存、限流与日额度熔断）+ `/ai/ask` 问答服务（上下文组装 + 通义千问生成） |
 
 ## 技术栈
@@ -266,6 +304,7 @@ App 请求（下拉刷新 / 切换城市 / 打开空气页）
 si.jacen.aura
 ├── ui/            Compose 界面（weather / air / ask / calendar / search / settings）
 │                  brand/ 光环与字标 · components/ 天空、玻璃卡、天气图标 · theme/ 配色
+│                  settings/AboutSection.kt 关于页（版本、作者、数据来源、开源组件）
 ├── domain/        纯 Kotlin：模型（Coordinate 坐标归一等）、仓库接口、
 │                  UseCase、CalendarInsightEngine（双层匹配，全本地）
 ├── data/
@@ -274,6 +313,8 @@ si.jacen.aura
 │   ├── calendar/  CalendarReaderImpl（系统日历 Events 直查）
 │   ├── local/     SettingsDataStore（单位/城市/快照/开关）
 │   └── repository/仓库实现
+├── util/          DayCycle（昼夜）· WeatherKind（天气类别）· WeatherVisuals · AirStandards ·
+│                  MinutelyRainAnalyzer · ErrorDisplay
 └── di/            Hilt 模块
 ```
 
@@ -305,6 +346,11 @@ deploy/            systemd 服务与一键部署脚本
 #   sdk.dir=...
 #   aura.apiBaseUrl=http://<server-ip>:8080
 #   amap.key=<在高德开放平台申请的 Android Key，绑定包名与签名 SHA1>
+#   # 以下为发布（release）签名与 release 专用高德 Key，详见下文“发布构建”
+#   aura.keystore.path=/绝对路径/aura-release.jks
+#   aura.keystore.password=...
+#   aura.key.alias=aura
+#   amap.key.release=<可选：release 专用的高德 Key；缺省沿用 amap.key>
 
 # 后端
 cd Aura-Backend
@@ -314,6 +360,30 @@ cd Aura-Backend
 ```
 
 后端配置项与运维命令见 [Aura-Backend/README.md](Aura-Backend/README.md)。
+
+### 发布构建（release）
+
+- **怎么出包**：Android Studio 的 Build Variants 里选 `release` 再 Run；或
+  `./gradlew :app:assembleRelease`，产物在 `app/build/outputs/apk/release/app-release.apk`。
+  release 开启 R8 压缩混淆、关闭调试，性能和耗电以它为准（debug 版明显偏慢）。
+- **签名**：由 `local.properties` 的 `aura.keystore.*` 提供（见上面的配置块）。没配置或密钥库文件不存在时
+  release 仍能构建，但产物是**未签名包，装不上手机**。不上 Play Store 也要签名，用自己生成的密钥库即可。
+- **密钥库不进 git**：文件放在仓库之外（本机是 `~/.android/aura-release.jks`），`.gitignore` 已忽略
+  `*.jks` / `*.keystore` / `*.p12` / `*.pfx`，口令只写在已被忽略的 `local.properties`。
+  **密钥库或口令丢了，已安装的版本就无法升级（只能卸载重装）**，请连同口令备份到安全的地方（如密码管理器）。
+  查看签名指纹：`apksigner verify --print-certs app-release.apk`。
+- **高德 Key 绑定签名指纹**：release 与 debug 的签名不同。高德的 Key 表单有“发布版安全码 SHA1”和“调试版安全码 SHA1”两栏
+  （见[官方说明](https://lbs.amap.com/api/android-location-sdk/guide/create-project/get-key)），把 release 的指纹填进发布版一栏，
+  `amap.key` 就能 debug / release 通用。官方页面没写如何修改已有的 Key；控制台改不了的话，就新建一个同时填两栏的 Key。
+  `amap.key.release` 只在想让 release 用另一个 Key 时才填。没绑上时 release 下高德定位失败，自动回退到系统定位。
+  换了密钥库就要重新绑定。
+- **混淆规则**在 `app/proguard-rules.pro`。升级高德 SDK 或新增依赖后，务必重新跑一次 `assembleRelease`
+  并在设备上走一遍定位、天气、空气、问答（这几条链路都经过反射或序列化）。
+
+## 作者
+
+- **Jacen** — 发起人，产品与开发：需求、设计取向与实机验证。
+- **Claude Sonnet 5.5**（Anthropic）— AI 结对开发：代码与界面设计。
 
 ## 关于 APK 分发
 
@@ -326,4 +396,5 @@ cd Aura-Backend
 | 分支 | 用途 |
 |---|---|
 | `main` | 正统版本：自建后端 + 高德定位 + 通义千问 |
+| `feature/ui-aura` | 1.0 版：界面改版（天空氛围）、设置页“关于”、release 签名。尚未合入 `main`，待真机验证 |
 | `legacy/firebase` | 早期基于 Firebase + Gemini 的方案存档。若将来面向海外市场（Google 服务可用环境），可作为定位/AI 侧的参考实现 |

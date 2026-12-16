@@ -24,9 +24,10 @@
 ## 项目概况
 
 - **包名约定：统一使用 `si.jacen.*`，不使用 `com.jacen.*`**
-- `:app` —— Android 天气应用（包名 `si.jacen.aura`；Compose + Hilt + Retrofit，三 Tab：天气/空气/AI 占位）
+- `:app` —— Android 天气应用（包名 `si.jacen.aura`，当前版本 1.0；Compose + Hilt + Retrofit，
+  三 Tab：天气 / 空气 / 问 Aura（天气问答 + 日程天气））
 - `Aura-Backend/` —— Ktor 代理（独立 Gradle 工程部署于腾讯云轻量服务器，JWT 签名转发，
-  黑名单拦截 + 缓存；整个目录 gitignored，不参与 Aura 的 Gradle 构建）
+  黑名单拦截 + 缓存；源码入库，只有凭据与构建产物被 gitignore，不参与 Aura 的 Gradle 构建）
 - 认证方式：和风新项目 JWT（Ed25519），JWT claims：`iss`=开发者ID、`sub`=项目ID、
   header `kid`=凭据ID；`iat` 取当前时间前 30 秒，`exp` 最长 24 小时
 - 服务器：Ubuntu 26.04 + OpenJDK 25，IP 101.34.159.58，代理监听 8080
