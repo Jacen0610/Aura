@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
@@ -20,7 +19,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -30,15 +28,11 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import si.jacen.aura.domain.model.TempUnit
-import si.jacen.aura.ui.brand.AuraRing
-import si.jacen.aura.ui.brand.AuraWordmark
 import si.jacen.aura.ui.components.GlassCard
 import si.jacen.aura.ui.components.ScreenHeader
 import si.jacen.aura.ui.theme.AuraDeep
 import si.jacen.aura.ui.theme.AuraGold
 import si.jacen.aura.ui.theme.Hairline
-import si.jacen.aura.ui.theme.TextSecondary
-import si.jacen.aura.ui.theme.TextTertiary
 
 @Composable
 fun SettingsScreen(
@@ -72,23 +66,10 @@ fun SettingsScreen(
                 }
             }
 
-            GlassCard(Modifier.fillMaxWidth()) {
-                Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                    AuraRing(Modifier.size(132.dp))
-                    AuraWordmark()
-                    Text("感知身边的天气", style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
-                }
-                Spacer(Modifier.height(20.dp))
-                SettingInfoRow("版本", viewModel.appVersion)
-                SettingInfoRow("天气与空气数据", "和风天气")
-                SettingInfoRow("问答模型", "通义千问")
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    "问答由大模型根据天气数据生成，仅供参考。",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = TextTertiary,
-                )
-            }
+            AboutBrandCard(viewModel.appVersion, viewModel.appBuild, viewModel.appId)
+            AuthorsCard()
+            ServicesCard()
+            OpenSourceCard()
 
             Spacer(Modifier.height(16.dp))
         }
@@ -108,12 +89,4 @@ private fun UnitOption(label: String, selected: Boolean, modifier: Modifier, onC
             .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
             .padding(vertical = 10.dp),
     )
-}
-
-@Composable
-private fun SettingInfoRow(label: String, value: String) {
-    Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-        Text(label, style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
-        Text(value, style = MaterialTheme.typography.titleSmall)
-    }
 }

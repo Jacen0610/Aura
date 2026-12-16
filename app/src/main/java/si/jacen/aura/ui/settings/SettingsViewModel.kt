@@ -25,4 +25,6 @@ class SettingsViewModel @Inject constructor(
     }
 
     val appVersion: String = BuildConfig.VERSION_NAME
+    val appBuild: Int = BuildConfig.VERSION_CODE
+    val appId: String = BuildConfig.APPLICATION_ID
 }

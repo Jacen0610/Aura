@@ -22,3 +22,9 @@ Aura-Backend/config.properties
 Aura-Backend/secrets/
 Aura-Backend/build/
 Aura-Backend/.gradle/
+
+# Android 发布签名密钥库：丢失则已发出的版本无法升级，泄露则可被冒名签名——只放仓库之外，严禁入库
+*.jks
+*.keystore
+*.p12
+*.pfx

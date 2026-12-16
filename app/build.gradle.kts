@@ -17,6 +17,21 @@ val localProperties = Properties().apply {
 val auraApiBaseUrl: String = localProperties.getProperty("aura.apiBaseUrl") ?: "http://101.34.159.58:8080"
 // 高德定位 Key：从 local.properties 注入（amap.key），绑定包名与签名 SHA1
 val amapKey: String = localProperties.getProperty("amap.key") ?: ""
+// release 专用高德 Key（amap.key.release，可选）：Key 绑定签名指纹。若 amap.key 已同时绑定 debug 与 release 两个 SHA1，
+// 就不用填；缺省沿用 amap.key
+val amapKeyRelease: String = localProperties.getProperty("amap.key.release")?.takeIf { it.isNotBlank() } ?: amapKey
+
+// 发布签名：全部从 local.properties 读取，密钥库文件放在仓库之外，永远不入 git。
+// 没配置（或文件不存在）时 release 仍可构建，但产物是未签名包，装不上手机。
+val releaseStoreFile: File? = localProperties.getProperty("aura.keystore.path")?.takeIf { it.isNotBlank() }?.let { file(it) }
+val releaseStorePassword: String? = localProperties.getProperty("aura.keystore.password")
+val releaseKeyAlias: String? = localProperties.getProperty("aura.key.alias")
+val releaseKeyPassword: String? = localProperties.getProperty("aura.key.password")?.takeIf { it.isNotBlank() } ?: releaseStorePassword
+val hasReleaseSigning: Boolean =
+    releaseStoreFile?.exists() == true && !releaseStorePassword.isNullOrBlank() && !releaseKeyAlias.isNullOrBlank()
+if (releaseStoreFile != null && !hasReleaseSigning) {
+    logger.warn("local.properties 的 aura.keystore.* 配置不完整或密钥库文件不存在，release 将产出未签名包")
+}
 
 android {
     namespace = "si.jacen.aura"
@@ -26,16 +41,30 @@ android {
         applicationId = "si.jacen.aura"
         minSdk = 29
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.1.0"
+        // versionCode = 主版本 × 10000 + 次版本 × 100 + 修订号，1.0 即 10000，保证高于早期的 0.1.0（code 1）
+        versionCode = 10000
+        versionName = "1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "AURA_API_BASE_URL", "\"$auraApiBaseUrl\"")
         manifestPlaceholders["AMAP_KEY"] = amapKey
     }
 
+    signingConfigs {
+        if (hasReleaseSigning) {
+            create("release") {
+                storeFile = releaseStoreFile
+                storePassword = releaseStorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
+            }
+        }
+    }
+
     buildTypes {
         release {
+            if (hasReleaseSigning) signingConfig = signingConfigs.getByName("release")
+            manifestPlaceholders["AMAP_KEY"] = amapKeyRelease
             isMinifyEnabled = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),

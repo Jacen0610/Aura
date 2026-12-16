@@ -23,4 +23,8 @@
 -keep class com.amap.api.location.** { *; }
 -keep class com.amap.api.fence.** { *; }
 -keep class com.loc.** { *; }
+-keep class com.autonavi.aps.amapapi.model.** { *; }
 -dontwarn com.amap.api.**
+# SDK 内部引用了未随包提供的类（R8 报 Missing class），按 R8 生成的规则忽略
+-dontwarn com.amap.ams.gnss.GnssSoftLocator
+-dontwarn net.jafama.FastMath
